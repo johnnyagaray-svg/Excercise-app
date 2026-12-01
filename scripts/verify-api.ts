@@ -60,7 +60,11 @@ import {
 import { recordUserLogin } from '../server/activity-store.js';
 import { parseAdminEmails } from '../server/admin.js';
 import { createApp } from '../server/app.js';
-import { createAuth, resolveSocialProvidersFromEnv } from '../server/auth.js';
+import {
+  createAuth,
+  resolveRequireEmailVerification,
+  resolveSocialProvidersFromEnv
+} from '../server/auth.js';
 import { createPool } from '../server/db.js';
 import { sanitizeCellText } from '../server/excel-export.js';
 import { runMigrations } from '../server/migrate.js';
@@ -3256,6 +3260,121 @@ async function run(): Promise<void> {
     assert.equal(adminBodyHeaderRow.getCell(17).value, 'Grasa Est. (%)');
 
     console.log('[verify-api] 21. Sex-aware IMC/BMI, hydration, protein, calories & Excel/admin sync checks passed.');
+
+    // 22. Email Verification on Sign-Up, 403 Unverified Sign-In Block, Resend & Verification Link Flow
+    assert.equal(resolveRequireEmailVerification({}), false);
+    assert.equal(
+      resolveRequireEmailVerification({ SMTP_HOST: 'smtp.example.com', EMAIL_FROM: 'no-reply@example.com' }),
+      true
+    );
+    assert.equal(
+      resolveRequireEmailVerification({ REQUIRE_EMAIL_VERIFICATION: 'true' }),
+      true
+    );
+    assert.equal(
+      resolveRequireEmailVerification({
+        REQUIRE_EMAIL_VERIFICATION: 'false',
+        SMTP_HOST: 'smtp.example.com',
+        EMAIL_FROM: 'no-reply@example.com'
+      }),
+      false
+    );
+
+    const capturedVerifications: ResetCapture[] = [];
+    const verifyServer = createServer();
+    await new Promise<void>(resolve => verifyServer.listen(0, '127.0.0.1', resolve));
+    const verifyAddr = verifyServer.address() as AddressInfo;
+    const verifyBaseURL = `http://127.0.0.1:${verifyAddr.port}`;
+    try {
+      const verifyAuth = createAuth({
+        pool,
+        baseURL: verifyBaseURL,
+        secret: 'verify-email-test-secret-at-least-32-chars!!',
+        trustedOrigins: [verifyBaseURL],
+        sendResetPassword: async () => {},
+        sendVerificationEmail: async ({ user, url, token }) => {
+          capturedVerifications.push({ email: user.email, url, token });
+        },
+        requireEmailVerification: true,
+        onUserCreated: userId => recordUserLogin(pool, userId),
+        onSessionCreated: userId => recordUserLogin(pool, userId)
+      });
+      const verifyApp = createApp({
+        pool,
+        auth: verifyAuth,
+        trustedOrigins: [verifyBaseURL],
+        isProd: false
+      });
+      verifyServer.on('request', verifyApp);
+
+      const verifyClient = new CookieClient(verifyBaseURL);
+      const verifyEmail = 'verify-user@example.com';
+      const verifyPassword = 'VerifyStrongPassword1!';
+
+      const signUpVerify = await verifyClient.json('/api/auth/sign-up/email', {
+        method: 'POST',
+        body: {
+          name: 'Verified User',
+          email: verifyEmail,
+          password: verifyPassword,
+          callbackURL: `${verifyBaseURL}/?verified=1`
+        }
+      });
+      assert.equal(signUpVerify.status, 200);
+      assert.equal((signUpVerify.data as { token: string | null }).token, null);
+      assert.equal(capturedVerifications.length, 1);
+      assert.equal(capturedVerifications[0].email, verifyEmail);
+      assert.ok(capturedVerifications[0].token.length > 8);
+
+      // Unverified account must NOT have a session or be allowed to sign in
+      const unverifiedProgress = await verifyClient.json('/api/progress');
+      assert.equal(unverifiedProgress.status, 401);
+
+      const blockedSignIn = await verifyClient.json('/api/auth/sign-in/email', {
+        method: 'POST',
+        body: { email: verifyEmail, password: verifyPassword }
+      });
+      assert.equal(blockedSignIn.status, 403);
+
+      // Resend verification email works and issues a verification link
+      const resendRes = await verifyClient.json('/api/auth/send-verification-email', {
+        method: 'POST',
+        body: { email: verifyEmail, callbackURL: `${verifyBaseURL}/?verified=1` }
+      });
+      assert.equal(resendRes.status, 200);
+      assert.ok(capturedVerifications.length >= 2);
+
+      // Click the latest verification URL -> marks emailVerified=true in Postgres & auto-signs in
+      const latestVerification = capturedVerifications.at(-1)!;
+      const verifyPath = new URL(latestVerification.url).pathname + new URL(latestVerification.url).search;
+      const clickVerifyRes = await verifyClient.request(verifyPath, {
+        method: 'GET'
+      });
+      assert.ok(
+        clickVerifyRes.status === 302 || clickVerifyRes.status === 200,
+        `Expected 302 or 200 from verification link, got ${clickVerifyRes.status}`
+      );
+
+      const dbVerifiedRow = await pool.query<{ emailVerified: boolean }>(
+        'SELECT "emailVerified" FROM "user" WHERE email = $1',
+        [verifyEmail]
+      );
+      assert.equal(dbVerifiedRow.rows[0]?.emailVerified, true);
+
+      // Fresh client can now sign in and access /api/progress
+      const verifiedSignInClient = new CookieClient(verifyBaseURL);
+      const verifiedSignIn = await verifiedSignInClient.json('/api/auth/sign-in/email', {
+        method: 'POST',
+        body: { email: verifyEmail, password: verifyPassword }
+      });
+      assert.equal(verifiedSignIn.status, 200);
+
+      const verifiedProgress = await verifiedSignInClient.json('/api/progress');
+      assert.equal(verifiedProgress.status, 200);
+    } finally {
+      await new Promise<void>(resolve => verifyServer.close(() => resolve()));
+    }
+    console.log('[verify-api] 22. Email verification on sign-up, 403 unverified block, resend & verification link flow passed.');
 
     console.log('[verify-api] ALL CHECKS PASSED!');
   } finally {

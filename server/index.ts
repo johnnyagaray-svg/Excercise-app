@@ -2,9 +2,16 @@ import { join } from 'node:path';
 import { recordUserLogin } from './activity-store.js';
 import { parseAdminEmails } from './admin.js';
 import { createApp } from './app.js';
-import { createAuth, resolveSocialProvidersFromEnv } from './auth.js';
+import {
+  createAuth,
+  resolveRequireEmailVerification,
+  resolveSocialProvidersFromEnv
+} from './auth.js';
 import { createPool } from './db.js';
-import { createResetPasswordSender } from './email.js';
+import {
+  createResetPasswordSender,
+  createVerificationEmailSender
+} from './email.js';
 import { loadEnv } from './env.js';
 import { findProjectRoot } from './paths.js';
 
@@ -83,6 +90,7 @@ const { config: socialProviders, enabled: enabledSocialProviders } =
 
 const pool = createPool();
 const adminEmails = parseAdminEmails(process.env.ADMIN_EMAILS);
+const requireEmailVerification = resolveRequireEmailVerification();
 
 const auth = createAuth({
   pool,
@@ -90,6 +98,8 @@ const auth = createAuth({
   secret,
   trustedOrigins,
   sendResetPassword: createResetPasswordSender(),
+  sendVerificationEmail: createVerificationEmailSender(),
+  requireEmailVerification,
   socialProviders,
   onUserCreated: userId => recordUserLogin(pool, userId),
   onSessionCreated: userId => recordUserLogin(pool, userId)
@@ -114,7 +124,7 @@ const server = app.listen(port, host, () => {
   console.log(
     `[server] Listening on http://${host}:${port} (baseURL=${baseURL}, social=${
       enabledSocialList.length > 0 ? enabledSocialList.join(',') : 'none'
-    }, db=postgresql)`
+    }, emailVerification=${requireEmailVerification ? 'required' : 'optional'}, db=postgresql)`
   );
 });
 

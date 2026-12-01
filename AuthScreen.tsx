@@ -31,7 +31,9 @@ type AuthErrorKey =
   | 'errResetFailed'
   | 'errResetInvalidToken'
   | 'errServerUnreachable'
-  | 'errSocialStartFailed';
+  | 'errSocialStartFailed'
+  | 'errEmailNotVerified'
+  | 'errResendVerificationFailed';
 
 type AuthErrorState =
   | { kind: 'text'; message: string }
@@ -247,6 +249,9 @@ export function AuthScreen({
   const [socialLoading, setSocialLoading] = useState<SocialProviderId | null>(null);
   const [forgotSent, setForgotSent] = useState(false);
   const [resetSuccess, setResetSuccess] = useState(false);
+  const [verificationPendingEmail, setVerificationPendingEmail] = useState<string | null>(null);
+  const [resendingVerification, setResendingVerification] = useState(false);
+  const [resendSuccess, setResendSuccess] = useState(false);
 
   const nameId = useId();
   const emailId = useId();
@@ -341,6 +346,30 @@ export function AuthScreen({
     setShowPassword(false);
     setForgotSent(false);
     setResetSuccess(false);
+    setVerificationPendingEmail(null);
+    setResendSuccess(false);
+  }
+
+  async function handleResendVerification(targetEmail: string) {
+    const trimmed = targetEmail.trim();
+    if (!trimmed) return;
+    setResendingVerification(true);
+    setResendSuccess(false);
+    try {
+      const result = await authClient.sendVerificationEmail({
+        email: trimmed,
+        callbackURL: `${window.location.origin}/?verified=1`
+      });
+      if (result.error) {
+        setErrorState({ kind: 'key', key: 'errResendVerificationFailed' });
+        return;
+      }
+      setResendSuccess(true);
+    } catch {
+      setErrorState({ kind: 'key', key: 'errServerUnreachable' });
+    } finally {
+      setResendingVerification(false);
+    }
   }
 
   async function handleSignIn(event: FormEvent<HTMLFormElement>) {
@@ -365,6 +394,14 @@ export function AuthScreen({
       if (result.error) {
         const rawMsg = result.error.message || result.error.statusText;
         if (
+          result.error.code === 'EMAIL_NOT_VERIFIED' ||
+          result.error.status === 403 ||
+          rawMsg?.toLowerCase().includes('not verified')
+        ) {
+          setVerificationPendingEmail(trimmedEmail);
+          setResendSuccess(false);
+          setErrorState({ kind: 'key', key: 'errEmailNotVerified' });
+        } else if (
           result.error.code === 'INVALID_EMAIL_OR_PASSWORD' ||
           !rawMsg ||
           rawMsg.toLowerCase() === 'invalid email or password'
@@ -414,7 +451,8 @@ export function AuthScreen({
       const result = await authClient.signUp.email({
         name: trimmedName,
         email: trimmedEmail,
-        password
+        password,
+        callbackURL: `${window.location.origin}/?verified=1`
       });
       if (result.error) {
         const msg = result.error.message || result.error.statusText;
@@ -427,6 +465,13 @@ export function AuthScreen({
         } else {
           setErrorState(msg ? { kind: 'text', message: msg } : { kind: 'key', key: 'errCreateAccount' });
         }
+        return;
+      }
+      if (!result.data?.token) {
+        setVerificationPendingEmail(trimmedEmail);
+        setResendSuccess(false);
+        setPassword('');
+        setConfirmPassword('');
         return;
       }
       await onAuthenticated?.();
@@ -646,10 +691,36 @@ export function AuthScreen({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2.5 rounded-2xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-xs sm:text-sm text-rose-200"
+              className="space-y-2.5 rounded-2xl border border-rose-500/40 bg-rose-950/30 px-4 py-3 text-xs sm:text-sm text-rose-200"
             >
-              <AlertCircle size={17} className="text-rose-400 shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <div className="flex items-start gap-2.5">
+                <AlertCircle size={17} className="text-rose-400 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+              {errorState?.kind === 'key' &&
+                errorState.key === 'errEmailNotVerified' &&
+                verificationPendingEmail && (
+                  <div className="pt-1 space-y-2">
+                    <button
+                      type="button"
+                      disabled={resendingVerification}
+                      onClick={() => void handleResendVerification(verificationPendingEmail)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 px-3 py-1.5 text-xs font-bold text-blue-200 transition-colors disabled:opacity-50"
+                    >
+                      <Mail size={14} />
+                      <span>
+                        {resendingVerification
+                          ? t.resendingVerification
+                          : t.resendVerificationButton}
+                      </span>
+                    </button>
+                    {resendSuccess && (
+                      <p className="text-xs font-semibold text-emerald-300">
+                        {t.resendVerificationSuccess}
+                      </p>
+                    )}
+                  </div>
+                )}
             </div>
           )}
 
@@ -765,7 +836,49 @@ export function AuthScreen({
           )}
 
           {/* SIGN UP */}
-          {mode === 'sign-up' && (
+          {mode === 'sign-up' && verificationPendingEmail ? (
+            <div className="space-y-4">
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/25 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-emerald-300 text-xs font-bold uppercase tracking-wider">
+                  <CheckCircle2 size={16} /> {t.verifyEmailHeading}
+                </div>
+                <h2 className="text-lg font-black text-white">{t.verifyEmailTitle}</h2>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  {t.verifyEmailBodyBefore}
+                  <strong className="text-white">{verificationPendingEmail}</strong>
+                  {t.verifyEmailBodyAfter}
+                </p>
+                {resendSuccess && (
+                  <p className="text-xs font-bold text-emerald-300 pt-1">
+                    {t.resendVerificationSuccess}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={resendingVerification}
+                onClick={() => void handleResendVerification(verificationPendingEmail)}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 hover:bg-blue-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition-colors disabled:opacity-50"
+              >
+                <Mail size={16} />
+                <span>
+                  {resendingVerification
+                    ? t.resendingVerification
+                    : t.resendVerificationButton}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => switchMode('sign-in')}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-5 py-2.5 text-xs sm:text-sm font-bold text-slate-200 transition-colors"
+              >
+                <ArrowLeft size={15} />
+                <span>{t.backToSignIn}</span>
+              </button>
+            </div>
+          ) : mode === 'sign-up' && (
             <form noValidate onSubmit={handleSignUp} className="space-y-4">
               <div>
                 <label htmlFor={nameId} className="mb-1.5 block text-xs font-bold text-slate-300">

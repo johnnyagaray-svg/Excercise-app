@@ -1400,6 +1400,18 @@ export const AUTH_TEXT = {
     errResetFailed: 'Could not reset password. The link may have expired.',
     errServerUnreachable: 'Could not reach the authentication server. Please try again.',
     errSocialStartFailed: 'Could not start social sign-in. Please try again.',
+    errEmailNotVerified:
+      'Please verify your email address before signing in. Check your inbox or resend the verification link below.',
+    errResendVerificationFailed:
+      'Could not resend the verification email. Please try again.',
+    verifyEmailHeading: 'Email Verification',
+    verifyEmailTitle: 'Check your inbox',
+    verifyEmailBodyBefore: 'We sent a verification link to ',
+    verifyEmailBodyAfter: '. Click the link in that email to confirm your account and sign in.',
+    resendVerificationButton: 'Resend Verification Email',
+    resendingVerification: 'Sending verification email…',
+    resendVerificationSuccess:
+      'Verification email sent! Please check your inbox and spam folder.',
     errResetInvalidToken:
       'This password reset link is invalid or has expired. Please request a new reset link.',
     errResetCode: (code: string) =>
@@ -1481,6 +1493,18 @@ export const AUTH_TEXT = {
     errResetFailed: 'No se pudo restablecer la contraseña. El enlace pudo haber expirado.',
     errServerUnreachable: 'No se pudo conectar con el servidor de autenticación. Inténtalo de nuevo.',
     errSocialStartFailed: 'No se pudo iniciar el acceso con red social. Inténtalo de nuevo.',
+    errEmailNotVerified:
+      'Por favor verifica tu correo electrónico antes de iniciar sesión. Revisa tu bandeja o reenvía el enlace abajo.',
+    errResendVerificationFailed:
+      'No se pudo reenviar el correo de verificación. Inténtalo de nuevo.',
+    verifyEmailHeading: 'Verificación de Correo',
+    verifyEmailTitle: 'Revisa tu bandeja de entrada',
+    verifyEmailBodyBefore: 'Enviamos un enlace de verificación a ',
+    verifyEmailBodyAfter: '. Haz clic en el enlace para confirmar tu cuenta e iniciar sesión.',
+    resendVerificationButton: 'Reenviar Correo de Verificación',
+    resendingVerification: 'Enviando correo de verificación…',
+    resendVerificationSuccess:
+      '¡Correo de verificación enviado! Revisa tu bandeja de entrada y la carpeta de spam.',
     errResetInvalidToken:
       'Este enlace para restablecer la contraseña no es válido o expiró. Solicita un nuevo enlace.',
     errResetCode: (code: string) =>

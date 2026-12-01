@@ -1,6 +1,10 @@
 import { betterAuth } from 'better-auth';
 import type { Pool } from 'pg';
-import type { SendResetPassword } from './email.js';
+import {
+  isSmtpConfigured,
+  type SendResetPassword,
+  type SendVerificationEmail
+} from './email.js';
 
 export type SocialProviderId = 'google' | 'facebook' | 'apple';
 
@@ -28,10 +32,25 @@ export type CreateAuthOptions = {
   secret: string;
   trustedOrigins: string[];
   sendResetPassword: SendResetPassword;
+  sendVerificationEmail?: SendVerificationEmail;
+  requireEmailVerification?: boolean;
   socialProviders?: SocialProviderConfig;
   onUserCreated?: (userId: string) => void | Promise<void>;
   onSessionCreated?: (userId: string) => void | Promise<void>;
 };
+
+/**
+ * Resolves whether email verification should be enforced on sign-up/sign-in.
+ * Explicit `REQUIRE_EMAIL_VERIFICATION` wins; otherwise it auto-enables whenever SMTP is configured.
+ */
+export function resolveRequireEmailVerification(
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  const raw = env.REQUIRE_EMAIL_VERIFICATION?.trim().toLowerCase();
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  return isSmtpConfigured(env);
+}
 
 /**
  * Resolves configured Google, Facebook, and Apple OAuth credentials from environment variables.
@@ -107,6 +126,8 @@ export function createAuth({
   secret,
   trustedOrigins,
   sendResetPassword,
+  sendVerificationEmail,
+  requireEmailVerification = false,
   socialProviders,
   onUserCreated,
   onSessionCreated
@@ -157,6 +178,7 @@ export function createAuth({
       enabled: true,
       minPasswordLength: 8,
       maxPasswordLength: 128,
+      requireEmailVerification,
       revokeSessionsOnPasswordReset: true,
       resetPasswordTokenExpiresIn: 1800,
       sendResetPassword: async ({ user, url, token }) => {
@@ -167,6 +189,22 @@ export function createAuth({
         });
       }
     },
+    ...(sendVerificationEmail
+      ? {
+          emailVerification: {
+            sendOnSignUp: true,
+            autoSignInAfterVerification: true,
+            expiresIn: 60 * 60 * 24,
+            sendVerificationEmail: async ({ user, url, token }) => {
+              await sendVerificationEmail({
+                user: { email: user.email, name: user.name },
+                url,
+                token
+              });
+            }
+          }
+        }
+      : {}),
     ...(hasSocialProviders ? { socialProviders } : {}),
     ...(databaseHooks ? { databaseHooks } : {}),
     advanced: {
