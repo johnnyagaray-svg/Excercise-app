@@ -653,10 +653,11 @@ export function AuthScreen({
             </div>
           )}
 
-          {(mode === 'sign-in' || mode === 'sign-up') && (
+          {(mode === 'sign-in' || mode === 'sign-up') &&
+            PROVIDER_META.some(provider => socialProviders[provider.id]) && (
             <div className="space-y-3">
               <div className="space-y-2.5">
-                {PROVIDER_META.map(provider => {
+                {PROVIDER_META.filter(provider => socialProviders[provider.id]).map(provider => {
                   const isBusy = socialLoading === provider.id;
                   return (
                     <button
