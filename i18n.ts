@@ -1849,6 +1849,21 @@ export const APP_TEXT = {
     } satisfies Record<keyof Measurements, string>,
     decreaseAria: (label: string) => `Decrease ${label}`,
     increaseAria: (label: string) => `Increase ${label}`,
+    saveMeasurementsBtn: 'Save',
+    recordMeasurementsBtn: (count: number) => (count > 0 ? `Record (${count})` : 'Record'),
+    measurementsSavedBadge: 'Saved to Record',
+    measurementsNeedValueError: 'Enter at least one tape measurement before saving.',
+    measurementRecordTitle: 'Past Measurements Record',
+    measurementRecordEmpty:
+      'No saved records yet. Enter your measurements above and press Save.',
+    measurementRecordDateCol: 'Date',
+    measurementRecordChangeCol: 'vs 1st',
+    measurementRecordBaselineTag: 'Baseline',
+    measurementRecordDeleteAria: (date: string) => `Delete measurement record from ${date}`,
+    measurementSummaryBadge: (cmReduced: number, pct: number) =>
+      cmReduced >= 0
+        ? `-${cmReduced.toFixed(1)} cm (-${pct.toFixed(1)}%)`
+        : `+${Math.abs(cmReduced).toFixed(1)} cm (+${Math.abs(pct).toFixed(1)}%)`,
     excelSectionTitle: 'Export Full Training & Progress Workbook',
     excelSectionSubtitle:
       'Download a 6-sheet .xlsx workbook containing your 24-week workouts, set-by-set logs, 6-month nutrition plan, weight history, and 136-exercise library.'
@@ -2191,6 +2206,21 @@ export const APP_TEXT = {
     } satisfies Record<keyof Measurements, string>,
     decreaseAria: (label: string) => `Reducir ${label}`,
     increaseAria: (label: string) => `Aumentar ${label}`,
+    saveMeasurementsBtn: 'Guardar',
+    recordMeasurementsBtn: (count: number) => (count > 0 ? `Record (${count})` : 'Record'),
+    measurementsSavedBadge: 'Guardado en Record',
+    measurementsNeedValueError: 'Ingresa al menos una medida con cinta antes de guardar.',
+    measurementRecordTitle: 'Record de Medidas Pasadas',
+    measurementRecordEmpty:
+      'Aún no hay registros guardados. Ingresa tus medidas arriba y presiona Guardar.',
+    measurementRecordDateCol: 'Fecha',
+    measurementRecordChangeCol: 'vs 1ª',
+    measurementRecordBaselineTag: 'Base',
+    measurementRecordDeleteAria: (date: string) => `Eliminar registro de medidas del ${date}`,
+    measurementSummaryBadge: (cmReduced: number, pct: number) =>
+      cmReduced >= 0
+        ? `-${cmReduced.toFixed(1)} cm (-${pct.toFixed(1)}%)`
+        : `+${Math.abs(cmReduced).toFixed(1)} cm (+${Math.abs(pct).toFixed(1)}%)`,
     excelSectionTitle: 'Exportar Libro Completo en Excel',
     excelSectionSubtitle:
       'Descarga un archivo .xlsx de 6 hojas con tus 24 semanas de entrenamiento, detalle de series, plan de nutrición de 6 meses, historial de peso y biblioteca de 136 ejercicios.'
@@ -3120,6 +3150,26 @@ export const DASHBOARD_TEXT = {
     kpiWellnessTitle: 'Hydration & Fasting',
     kpiFastingLine: (active: boolean, hours: number) =>
       `${active ? 'Fasting Mode' : 'Eating Window'} · ${hours}h / 14h`,
+    bodyProgressSectionTitle: 'Weight & Measurements Reduction Progress',
+    weightProgressCardTitle: 'Weight Goal Progress',
+    weightProgressSubtitle: (startKg: number, curKg: number, targetKg: number) =>
+      `${startKg} → ${curKg} kg · Target ${targetKg} kg`,
+    weightChangeLine: (changeKg: number, redPct: number | null) =>
+      `${changeKg > 0 ? '+' : ''}${changeKg.toFixed(1)} kg${
+        redPct !== null && redPct > 0 ? ` (${redPct.toFixed(1)}% weight reduced)` : ''
+      }`,
+    weightProgressEmpty:
+      'Set your starting & target weight in Body Analytics to track your progress %.',
+    measurementsProgressCardTitle: 'Tape Measurements Reduction',
+    measurementsProgressDetail: (cmReduced: number, entries: number, waistChange: number | null) =>
+      `${cmReduced >= 0 ? `-${cmReduced.toFixed(1)}` : `+${Math.abs(cmReduced).toFixed(1)}`} cm total · ${entries} records${
+        waistChange !== null ? ` · Waist ${waistChange > 0 ? '+' : ''}${waistChange.toFixed(1)} cm` : ''
+      }`,
+    measurementsProgressNeedMore: (entries: number) =>
+      entries === 0
+        ? 'Save your first tape measurements in Body Analytics to track cm reduction.'
+        : '1 record saved. Save a new measurement later to see your % reduction.',
+    viewRecordCta: 'View Record →',
     rewardsShowcaseTitle: 'Reward Level, Streaks & Badges',
     totalXpLabel: 'Total XP',
     xpUnit: 'XP',
@@ -3290,6 +3340,26 @@ export const DASHBOARD_TEXT = {
     kpiWellnessTitle: 'Hidratación y Ayuno',
     kpiFastingLine: (active: boolean, hours: number) =>
       `${active ? 'En Ayuno' : 'Ventana Comida'} · ${hours}h / 14h`,
+    bodyProgressSectionTitle: 'Avance en Reducción de Peso y Medidas',
+    weightProgressCardTitle: 'Progreso en Reducción de Peso',
+    weightProgressSubtitle: (startKg: number, curKg: number, targetKg: number) =>
+      `${startKg} → ${curKg} kg · Meta ${targetKg} kg`,
+    weightChangeLine: (changeKg: number, redPct: number | null) =>
+      `${changeKg > 0 ? '+' : ''}${changeKg.toFixed(1)} kg${
+        redPct !== null && redPct > 0 ? ` (${redPct.toFixed(1)}% de peso reducido)` : ''
+      }`,
+    weightProgressEmpty:
+      'Configura tu peso inicial y meta en Análisis Corporal para ver tu % de avance.',
+    measurementsProgressCardTitle: 'Reducción de Medidas con Cinta',
+    measurementsProgressDetail: (cmReduced: number, entries: number, waistChange: number | null) =>
+      `${cmReduced >= 0 ? `-${cmReduced.toFixed(1)}` : `+${Math.abs(cmReduced).toFixed(1)}`} cm en total · ${entries} registros${
+        waistChange !== null ? ` · Cintura ${waistChange > 0 ? '+' : ''}${waistChange.toFixed(1)} cm` : ''
+      }`,
+    measurementsProgressNeedMore: (entries: number) =>
+      entries === 0
+        ? 'Guarda tus primeras medidas con cinta en Análisis Corporal para ver tu reducción.'
+        : '1 registro guardado. Guarda una nueva medición luego para calcular tu % de reducción.',
+    viewRecordCta: 'Ver Record →',
     rewardsShowcaseTitle: 'Nivel, Rachas e Insignias',
     totalXpLabel: 'XP Total',
     xpUnit: 'XP',

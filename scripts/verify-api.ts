@@ -35,6 +35,7 @@ import {
   PROTEIN_GOAL_CONFIG,
   REWARD_BADGE_META,
   calculateBmiAnalysis,
+  calculateBodyProgressSummary,
   calculateDailyCompletion,
   calculateDailyDietTargets,
   calculateDailyHydration,
@@ -260,7 +261,8 @@ async function run(): Promise<void> {
       '004_google_sheets_sync.sql',
       '005_internal_db_reports.sql',
       '006_activity_and_rewards.sql',
-      '007_profile_sex.sql'
+      '007_profile_sex.sql',
+      '008_measurement_logs.sql'
     ]);
     const secondMigrations = await runMigrations(pool);
     assert.deepEqual(secondMigrations, []);
@@ -3375,6 +3377,87 @@ async function run(): Promise<void> {
       await new Promise<void>(resolve => verifyServer.close(() => resolve()));
     }
     console.log('[verify-api] 22. Email verification on sign-up, 403 unverified block, resend & verification link flow passed.');
+
+    // 23. Tape Measurement History (measurementLogs) & Weight/Measurements Reduction Progress %
+    const sampleBodyProg: Progress = {
+      ...initialProgress(),
+      profile: { sex: 'male', startingWeight: 100, targetWeight: 80, heightCm: 180 },
+      weightLogs: [
+        { week: 0, weight: 100 },
+        { week: 4, weight: 90 }
+      ],
+      measurements: { waist: 90, chest: 106, arms: 38, thighs: 58 },
+      measurementLogs: [
+        { date: '2026-11-01', waist: 100, chest: 110, arms: 40, thighs: 60 },
+        { date: '2026-12-01', waist: 90, chest: 106, arms: 38, thighs: 58 }
+      ]
+    };
+    const bodyProgSummary = calculateBodyProgressSummary(sampleBodyProg);
+    assert.equal(bodyProgSummary.weightGoalProgressPct, 50);
+    assert.equal(bodyProgSummary.weightChangeKg, -10);
+    assert.equal(bodyProgSummary.weightReductionPct, 10);
+    assert.equal(bodyProgSummary.measurementEntriesCount, 2);
+    assert.equal(bodyProgSummary.comparedSitesCount, 4);
+    assert.equal(bodyProgSummary.totalCmReduced, 18);
+    assert.equal(bodyProgSummary.totalCmChange, -18);
+    assert.equal(bodyProgSummary.measurementReductionPct, Number(((18 / 310) * 100).toFixed(1)));
+    assert.equal(bodyProgSummary.waistChangeCm, -10);
+    assert.equal(bodyProgSummary.waistReductionPct, 10);
+
+    // Reject invalid measurementLogs (empty entry or unsorted/duplicate dates) with 400
+    const badEmptyMeasLogPut = await dianaSecondClient.json('/api/progress', {
+      method: 'PUT',
+      body: {
+        revision: 5,
+        progress: {
+          ...progressDMale,
+          measurementLogs: [{ date: '2026-12-01', waist: null, chest: null, arms: null, thighs: null }]
+        }
+      }
+    });
+    assert.equal(badEmptyMeasLogPut.status, 400);
+
+    const badDupMeasLogPut = await dianaSecondClient.json('/api/progress', {
+      method: 'PUT',
+      body: {
+        revision: 5,
+        progress: {
+          ...progressDMale,
+          measurementLogs: [
+            { date: '2026-12-01', waist: 92, chest: 105, arms: 38, thighs: 59 },
+            { date: '2026-12-01', waist: 91, chest: 105, arms: 38, thighs: 59 }
+          ]
+        }
+      }
+    });
+    assert.equal(badDupMeasLogPut.status, 400);
+
+    // Persist valid measurementLogs to PostgreSQL and reload
+    const progressDMeasLogs: Progress = {
+      ...progressDMale,
+      measurements: { waist: 90, chest: 104, arms: 38.5, thighs: 58 },
+      measurementLogs: [
+        { date: '2026-11-15', waist: 95, chest: 106, arms: 39, thighs: 60 },
+        { date: '2026-12-01', waist: 90, chest: 104, arms: 38.5, thighs: 58 }
+      ]
+    };
+    const saveDMeasLogs = await dianaSecondClient.json('/api/progress', {
+      method: 'PUT',
+      body: { revision: 5, progress: progressDMeasLogs }
+    });
+    assert.equal(saveDMeasLogs.status, 200);
+    assert.deepEqual(saveDMeasLogs.data, { revision: 6 });
+
+    const reloadDMeasLogs = await dianaSecondClient.json('/api/progress');
+    assert.equal(reloadDMeasLogs.status, 200);
+    assert.deepEqual(reloadDMeasLogs.data, { revision: 6, progress: progressDMeasLogs });
+
+    // Legacy progress.json without measurementLogs defaults cleanly to []
+    const parsedLegacyForMeas = parseLegacyProgressFile(legacyPayload);
+    assert.ok(parsedLegacyForMeas !== null);
+    assert.deepEqual(parsedLegacyForMeas.measurementLogs, []);
+
+    console.log('[verify-api] 23. Tape measurement history (measurementLogs) & weight/measurement reduction % checks passed.');
 
     console.log('[verify-api] ALL CHECKS PASSED!');
   } finally {

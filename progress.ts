@@ -28,6 +28,13 @@ export type Measurements = {
   arms: number | null;
   thighs: number | null;
 };
+export type MeasurementLog = {
+  date: string;
+  waist: number | null;
+  chest: number | null;
+  arms: number | null;
+  thighs: number | null;
+};
 export type BodyProfile = {
   sex: BiologicalSex | null;
   startingWeight: number | null;
@@ -56,6 +63,7 @@ export type Progress = {
   fastingHours: number;
   weightLogs: WeightLog[];
   measurements: Measurements;
+  measurementLogs: MeasurementLog[];
   rewards: RewardState;
 };
 
@@ -65,6 +73,7 @@ export const MAX_BODY_WEIGHT = 700;
 export const MIN_HEIGHT_CM = 50;
 export const MAX_HEIGHT_CM = 300;
 export const MAX_MEASUREMENT_CM = 1000;
+export const MAX_MEASUREMENT_LOGS = 200;
 export const MAX_WATER_GLASSES = 16;
 export const MAX_SET_WEIGHT = 2000;
 export const MAX_SET_COUNT = 10000;
@@ -121,6 +130,7 @@ export function emptyProgress(): Progress {
     fastingHours: 0,
     weightLogs: [],
     measurements: emptyMeasurements(),
+    measurementLogs: [],
     rewards: emptyRewards()
   };
 }
@@ -189,12 +199,14 @@ const PROGRESS_KEYS = [
   'fastingHours',
   'weightLogs',
   'measurements',
+  'measurementLogs',
   'rewards'
 ] as const;
 const PROFILE_KEYS = ['sex', 'startingWeight', 'targetWeight', 'heightCm'] as const;
 const WELLNESS_KEYS = ['date', 'waterGlasses', 'habits'] as const;
 const HABIT_KEYS = ['sleep', 'mobility', 'creatine', 'steps'] as const;
 const MEASUREMENT_KEYS = ['waist', 'chest', 'arms', 'thighs'] as const;
+const MEASUREMENT_LOG_KEYS = ['date', 'waist', 'chest', 'arms', 'thighs'] as const;
 const REWARD_KEYS = ['points', 'claimedDates', 'unlockedBadges', 'currentStreak', 'bestStreak'] as const;
 const SET_LOG_KEYS = ['weight', 'reps', 'done'] as const;
 const WEIGHT_LOG_KEYS = ['week', 'weight'] as const;
@@ -207,7 +219,7 @@ function validKeys(value: unknown, pattern: RegExp): value is string[] {
 
 export function isProgress(value: unknown): value is Progress {
   if (!isRecord(value) || !hasExactKeys(value, PROGRESS_KEYS)) return false;
-  const { profile, setLogs, exerciseOverrides, wellness, weightLogs, measurements, rewards } = value;
+  const { profile, setLogs, exerciseOverrides, wellness, weightLogs, measurements, measurementLogs, rewards } = value;
 
   if (!isRecord(profile) || !hasExactKeys(profile, PROFILE_KEYS)) return false;
   if (profile.sex !== null && (typeof profile.sex !== 'string' || !(BIOLOGICAL_SEXES as readonly string[]).includes(profile.sex))) return false;
@@ -253,6 +265,16 @@ export function isProgress(value: unknown): value is Progress {
 
   if (!isRecord(measurements) || !hasExactKeys(measurements, MEASUREMENT_KEYS) ||
     !MEASUREMENT_KEYS.every(key => nullableInRange(measurements[key], 0, MAX_MEASUREMENT_CM))) return false;
+
+  if (!Array.isArray(measurementLogs) || measurementLogs.length > MAX_MEASUREMENT_LOGS ||
+    !measurementLogs.every(log =>
+      isRecord(log) &&
+      hasExactKeys(log, MEASUREMENT_LOG_KEYS) &&
+      isValidIsoDate(log.date) &&
+      MEASUREMENT_KEYS.every(key => nullableInRange(log[key], 0, MAX_MEASUREMENT_CM)) &&
+      MEASUREMENT_KEYS.some(key => log[key] !== null)
+    ) ||
+    measurementLogs.some((log, index) => index > 0 && log.date <= measurementLogs[index - 1].date)) return false;
 
   if (!isRecord(rewards) || !hasExactKeys(rewards, REWARD_KEYS)) return false;
   if (!isInteger(rewards.points, 0, MAX_REWARD_POINTS)) return false;
@@ -324,6 +346,7 @@ export function parseLegacyProgressFile(
     fastingHours: candidate.fastingHours ?? 0,
     weightLogs: weightLogsRaw ?? [],
     measurements: candidate.measurements ?? emptyMeasurements(),
+    measurementLogs: candidate.measurementLogs ?? [],
     rewards: candidate.rewards ?? emptyRewards()
   };
 

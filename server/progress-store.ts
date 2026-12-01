@@ -22,6 +22,7 @@ export type ProgressColumnsRow = {
   fasting_hours: number | null;
   weight_logs: unknown;
   measurements: unknown;
+  measurement_logs?: unknown;
   rewards: unknown;
 };
 
@@ -39,6 +40,7 @@ type ProgressRow = {
   fasting_hours: number;
   weight_logs: unknown;
   measurements: unknown;
+  measurement_logs?: unknown;
   rewards: unknown;
 };
 
@@ -58,6 +60,7 @@ const INSERT_INITIAL_PROGRESS_SQL = `
     fasting_hours,
     weight_logs,
     measurements,
+    measurement_logs,
     rewards,
     preferred_lang,
     updated_at
@@ -78,7 +81,8 @@ const INSERT_INITIAL_PROGRESS_SQL = `
     $12::jsonb,
     $13::jsonb,
     $14::jsonb,
-    $15,
+    $15::jsonb,
+    $16,
     NOW()
   )
   ON CONFLICT (user_id) DO NOTHING
@@ -99,6 +103,7 @@ function serializeProgressParams(progress: Progress) {
     progress.fastingHours,
     JSON.stringify(progress.weightLogs),
     JSON.stringify(progress.measurements),
+    JSON.stringify(progress.measurementLogs),
     JSON.stringify(progress.rewards)
   ] as const;
 }
@@ -129,6 +134,7 @@ function buildProgressCandidate(row: ProgressColumnsRow): unknown {
     fastingHours: row.fasting_hours,
     weightLogs: row.weight_logs,
     measurements: row.measurements,
+    measurementLogs: row.measurement_logs ?? [],
     rewards: row.rewards
   };
 }
@@ -191,6 +197,7 @@ export async function getUserProgress(pool: Pool, userId: string): Promise<Saved
         fasting_hours,
         weight_logs,
         measurements,
+        measurement_logs,
         rewards
       FROM user_progress
       WHERE user_id = $1
@@ -236,8 +243,9 @@ export async function saveUserProgress(
         fasting_hours = $12,
         weight_logs = $13::jsonb,
         measurements = $14::jsonb,
-        rewards = $15::jsonb,
-        preferred_lang = COALESCE($16::text, preferred_lang),
+        measurement_logs = $15::jsonb,
+        rewards = $16::jsonb,
+        preferred_lang = COALESCE($17::text, preferred_lang),
         revision = revision + 1,
         updated_at = NOW()
       WHERE user_id = $1 AND revision = $2

@@ -16,10 +16,12 @@ import {
   LogIn,
   Play,
   RefreshCw,
+  Ruler,
   Scale,
   ShieldCheck,
   Sparkles,
   Target,
+  TrendingDown,
   Trophy,
   Utensils,
   Zap
@@ -36,6 +38,7 @@ import {
   TOTAL_WORKOUTS,
   getRewardLevel,
   type BmiAnalysisResult,
+  type BodyProgressSummary,
   type DailyCompletionSummary,
   type DailyDietTargetsResult,
   type DailyHydrationResult,
@@ -70,6 +73,7 @@ export type DashboardPageProps = {
   toTargetKg: number | null;
   currentBmi: string | null;
   bmiAnalysis: BmiAnalysisResult;
+  bodyProgress: BodyProgressSummary;
   hydrationTarget: DailyHydrationResult;
   dietTargets: DailyDietTargetsResult;
   needsProfileSetup: boolean;
@@ -177,6 +181,7 @@ export function DashboardPage({
   toTargetKg,
   currentBmi,
   bmiAnalysis,
+  bodyProgress,
   hydrationTarget,
   dietTargets,
   needsProfileSetup,
@@ -771,6 +776,126 @@ export function DashboardPage({
             <p className="text-xs text-slate-400">
               {t.kpiFastingLine(progress.fastingActive, progress.fastingHours)}
             </p>
+          </button>
+        </div>
+      </section>
+
+      {/* WEIGHT & TAPE MEASUREMENTS REDUCTION PROGRESS */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-black uppercase tracking-wider text-slate-400 flex items-center gap-2">
+            <TrendingDown size={15} className="text-emerald-400" />
+            <span>{t.bodyProgressSectionTitle}</span>
+          </h3>
+          <button
+            type="button"
+            onClick={() => onNavigateTab('analytics')}
+            className="text-xs font-bold text-blue-400 hover:text-blue-300 transition-colors"
+          >
+            {t.viewRecordCta}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Weight Goal Reduction Progress % */}
+          <button
+            type="button"
+            onClick={() => onNavigateTab('analytics')}
+            className="rounded-3xl border border-slate-800 bg-slate-900 p-5 text-left hover:border-emerald-500/40 transition-colors space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-bold text-slate-300">
+                <Scale size={16} className="text-emerald-400 shrink-0" />
+                <span>{t.weightProgressCardTitle}</span>
+              </span>
+              <span className="text-2xl font-black text-emerald-400">
+                {bodyProgress.weightGoalProgressPct !== null
+                  ? `${bodyProgress.weightGoalProgressPct}%`
+                  : '—'}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+                style={{ width: `${bodyProgress.weightGoalProgressPct ?? 0}%` }}
+              />
+            </div>
+            {bodyProgress.startWeightKg !== null &&
+            bodyProgress.currentWeightKg !== null &&
+            bodyProgress.targetWeightKg !== null ? (
+              <div className="space-y-0.5 text-xs">
+                <div className="font-bold text-slate-200">
+                  {t.weightProgressSubtitle(
+                    bodyProgress.startWeightKg,
+                    bodyProgress.currentWeightKg,
+                    bodyProgress.targetWeightKg
+                  )}
+                </div>
+                {bodyProgress.weightChangeKg !== null && (
+                  <div className="text-slate-400">
+                    {t.weightChangeLine(
+                      bodyProgress.weightChangeKg,
+                      bodyProgress.weightReductionPct
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">{t.weightProgressEmpty}</p>
+            )}
+          </button>
+
+          {/* Tape Measurements Reduction Progress % */}
+          <button
+            type="button"
+            onClick={() => onNavigateTab('analytics')}
+            className="rounded-3xl border border-slate-800 bg-slate-900 p-5 text-left hover:border-blue-500/40 transition-colors space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-bold text-slate-300">
+                <Ruler size={16} className="text-blue-400 shrink-0" />
+                <span>{t.measurementsProgressCardTitle}</span>
+              </span>
+              <span
+                className={`text-2xl font-black ${
+                  bodyProgress.measurementReductionPct !== null &&
+                  bodyProgress.measurementReductionPct < 0
+                    ? 'text-amber-300'
+                    : 'text-blue-400'
+                }`}
+              >
+                {bodyProgress.measurementReductionPct !== null
+                  ? `${bodyProgress.measurementReductionPct > 0 ? '-' : bodyProgress.measurementReductionPct < 0 ? '+' : ''}${Math.abs(bodyProgress.measurementReductionPct).toFixed(1)}%`
+                  : '—'}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-800 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-400 transition-all duration-500"
+                style={{
+                  width: `${
+                    bodyProgress.measurementReductionPct !== null &&
+                    bodyProgress.measurementReductionPct > 0
+                      ? Math.min(100, Math.round(bodyProgress.measurementReductionPct * 5))
+                      : 0
+                  }%`
+                }}
+              />
+            </div>
+            {bodyProgress.measurementReductionPct !== null &&
+            bodyProgress.totalCmReduced !== null ? (
+              <p className="text-xs text-slate-300 font-medium">
+                {t.measurementsProgressDetail(
+                  bodyProgress.totalCmReduced,
+                  bodyProgress.measurementEntriesCount,
+                  bodyProgress.waistChangeCm
+                )}
+              </p>
+            ) : (
+              <p className="text-xs text-slate-400">
+                {t.measurementsProgressNeedMore(bodyProgress.measurementEntriesCount)}
+              </p>
+            )}
           </button>
         </div>
       </section>

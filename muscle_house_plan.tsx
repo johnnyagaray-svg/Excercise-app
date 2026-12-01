@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import {
   BIOLOGICAL_SEXES, DAYS_OF_WEEK, emptyWellness, MAX_BODY_WEIGHT, MAX_HEIGHT_CM,
-  MAX_MEASUREMENT_CM, MAX_SET_COUNT, MAX_SET_WEIGHT, MIN_HEIGHT_CM,
+  MAX_MEASUREMENT_CM, MAX_MEASUREMENT_LOGS, MAX_SET_COUNT, MAX_SET_WEIGHT, MIN_HEIGHT_CM,
   PROTEIN_GOALS, TRAINING_WEEKS
 } from './progress';
 import type { BiologicalSex, MealSelectionValue, Measurements, ProteinGoal, RewardBadgeId, SetLog } from './progress';
@@ -10,9 +10,10 @@ import { toCustomMealSelectionRef } from './catalog';
 import type { CustomExercise, CustomMeal, UserActivitySummary } from './catalog';
 import {
   CATEGORIES, EXERCISE_BANK, EXERCISE_METADATA, NUTRITION_PLAN,
-  TOTAL_WORKOUTS, WORKOUT_PLAN, calculateBmiAnalysis, calculateDailyCompletion,
-  calculateDailyDietTargets, calculateDailyHydration, claimDailyCompletionReward,
-  exerciseTarget, getProteinGoalConfig, getSelectedMealChoice, parsePrescription
+  TOTAL_WORKOUTS, WORKOUT_PLAN, calculateBmiAnalysis, calculateBodyProgressSummary,
+  calculateDailyCompletion, calculateDailyDietTargets, calculateDailyHydration,
+  claimDailyCompletionReward, exerciseTarget, getProteinGoalConfig,
+  getSelectedMealChoice, parsePrescription
 } from './plan-data';
 import type { ExerciseCategory, MealTag, WeightBasis } from './plan-data';
 import {
@@ -198,6 +199,9 @@ const MuscleHouseTracker = ({
   const [profileSaved, setProfileSaved] = useState(false);
   const syncedProfileRef = useRef<string | null>(null);
   const [measurementDrafts, setMeasurementDrafts] = useState<Partial<Record<keyof Measurements, string>>>({});
+  const [showMeasurementRecord, setShowMeasurementRecord] = useState(false);
+  const [measurementSaved, setMeasurementSaved] = useState(false);
+  const [measurementSaveError, setMeasurementSaveError] = useState(false);
 
   const todayKey = dateKey(today);
   const wellness = progress.wellness.date === todayKey ? progress.wellness : emptyWellness(todayKey);
@@ -593,6 +597,11 @@ const MuscleHouseTracker = ({
     [progress]
   );
 
+  const bodyProgress = useMemo(
+    () => calculateBodyProgressSummary(progress),
+    [progress]
+  );
+
   const hydrationTarget = useMemo(
     () => calculateDailyHydration({ progress }),
     [progress]
@@ -760,6 +769,12 @@ const MuscleHouseTracker = ({
     return () => window.clearTimeout(timer);
   }, [quickWeightSaved]);
 
+  useEffect(() => {
+    if (!measurementSaved) return;
+    const timer = window.setTimeout(() => setMeasurementSaved(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [measurementSaved]);
+
   const startWeight = profile.startingWeight ?? weightLogs.find(w => w.week === 0)?.weight ?? weightLogs[0]?.weight ?? null;
   const currentWeight = weightLogs.at(-1)?.weight ?? profile.startingWeight ?? null;
   const weightChange = currentWeight !== null && startWeight !== null ? currentWeight - startWeight : null;
@@ -910,6 +925,8 @@ const MuscleHouseTracker = ({
   }
 
   function handleMeasurementInput(key: keyof Measurements, raw: string) {
+    setMeasurementSaveError(false);
+    setMeasurementSaved(false);
     const trimmed = raw.trim();
     if (trimmed === '') {
       clearMeasurementDraft(key);
@@ -925,6 +942,69 @@ const MuscleHouseTracker = ({
     updateProgress(previous => ({
       ...previous,
       measurements: { ...previous.measurements, [key]: value }
+    }));
+  }
+
+  function handleSaveMeasurementsRecord() {
+    setMeasurementSaveError(false);
+    setMeasurementSaved(false);
+    const resolved: Measurements = {
+      waist: measurements.waist,
+      chest: measurements.chest,
+      arms: measurements.arms,
+      thighs: measurements.thighs
+    };
+    for (const key of ['waist', 'chest', 'arms', 'thighs'] as const) {
+      const draft = measurementDrafts[key];
+      if (draft !== undefined) {
+        const trimmed = draft.trim();
+        if (trimmed === '') {
+          resolved[key] = null;
+        } else {
+          const parsed = Number(trimmed);
+          if (Number.isFinite(parsed) && parsed >= 0 && parsed <= MAX_MEASUREMENT_CM) {
+            resolved[key] = Math.round(parsed * 10) / 10;
+          }
+        }
+      }
+    }
+    if (
+      resolved.waist === null &&
+      resolved.chest === null &&
+      resolved.arms === null &&
+      resolved.thighs === null
+    ) {
+      setMeasurementSaveError(true);
+      return;
+    }
+    setMeasurementDrafts({});
+    updateProgress(previous => {
+      const withoutToday = (previous.measurementLogs ?? []).filter(entry => entry.date !== todayKey);
+      const nextLogs = [
+        ...withoutToday,
+        {
+          date: todayKey,
+          waist: resolved.waist,
+          chest: resolved.chest,
+          arms: resolved.arms,
+          thighs: resolved.thighs
+        }
+      ]
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(-MAX_MEASUREMENT_LOGS);
+      return {
+        ...previous,
+        measurements: resolved,
+        measurementLogs: nextLogs
+      };
+    });
+    setMeasurementSaved(true);
+  }
+
+  function handleDeleteMeasurementRecord(date: string) {
+    updateProgress(previous => ({
+      ...previous,
+      measurementLogs: (previous.measurementLogs ?? []).filter(entry => entry.date !== date)
     }));
   }
 
@@ -1169,6 +1249,7 @@ const MuscleHouseTracker = ({
             toTargetKg={toGoal}
             currentBmi={currentBMI}
             bmiAnalysis={bmiAnalysis}
+            bodyProgress={bodyProgress}
             hydrationTarget={hydrationTarget}
             dietTargets={dietTargets}
             needsProfileSetup={needsProfileSetup}
@@ -2776,13 +2857,56 @@ const MuscleHouseTracker = ({
             </div>
 
             {/* Body Tape Measurements (BetterMe Body Composition) */}
-            <div className="bg-slate-900 p-6 rounded-3xl border border-slate-800">
-              <h3 className="text-lg font-black text-white mb-1 flex items-center gap-2">
-                <Ruler size={20} className="text-emerald-400" /> {t.measurementsTitle}
-              </h3>
-              <p className="text-xs text-slate-400 mb-4">
-                {t.measurementsSubtitle}
-              </p>
+            <div className="bg-slate-900 p-6 rounded-3xl border border-slate-800 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-black text-white mb-1 flex items-center gap-2">
+                    <Ruler size={20} className="text-emerald-400" /> {t.measurementsTitle}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    {t.measurementsSubtitle}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {measurementSaved && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
+                      <Check size={13} /> {t.measurementsSavedBadge}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleSaveMeasurementsRecord}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-md shadow-emerald-600/20 transition-colors"
+                  >
+                    <CheckCircle size={15} />
+                    <span>{t.saveMeasurementsBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-expanded={showMeasurementRecord}
+                    onClick={() => setShowMeasurementRecord(previous => !previous)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                      showMeasurementRecord
+                        ? 'border-blue-500/60 bg-blue-500/20 text-white'
+                        : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-blue-500/40 hover:text-white'
+                    }`}
+                  >
+                    <Clock size={15} className="text-blue-400" />
+                    <span>{t.recordMeasurementsBtn(progress.measurementLogs.length)}</span>
+                    {showMeasurementRecord ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                  </button>
+                </div>
+              </div>
+
+              {measurementSaveError && (
+                <div
+                  role="alert"
+                  className="rounded-2xl border border-rose-500/40 bg-rose-950/30 px-4 py-2.5 text-xs font-bold text-rose-200"
+                >
+                  {t.measurementsNeedValueError}
+                </div>
+              )}
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 {(['waist', 'chest', 'arms', 'thighs'] as const).map(key => {
@@ -2831,6 +2955,118 @@ const MuscleHouseTracker = ({
                   );
                 })}
               </div>
+
+              {/* Past Measurements Record Drawer */}
+              {showMeasurementRecord && (
+                <div className="rounded-2xl border border-slate-800 bg-slate-950/80 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-black text-white flex items-center gap-2">
+                      <Clock size={15} className="text-blue-400" />
+                      <span>{t.measurementRecordTitle}</span>
+                    </h4>
+                    {bodyProgress.totalCmReduced !== null &&
+                      bodyProgress.measurementReductionPct !== null && (
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                            bodyProgress.totalCmReduced >= 0
+                              ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
+                              : 'border-amber-500/35 bg-amber-500/15 text-amber-200'
+                          }`}
+                        >
+                          {t.measurementSummaryBadge(
+                            bodyProgress.totalCmReduced,
+                            bodyProgress.measurementReductionPct
+                          )}
+                        </span>
+                      )}
+                  </div>
+
+                  {progress.measurementLogs.length === 0 ? (
+                    <p className="text-xs text-slate-400">{t.measurementRecordEmpty}</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+                            <th className="py-2 pr-3 font-bold">{t.measurementRecordDateCol}</th>
+                            <th className="py-2 px-2 font-bold">{t.measurements.waist}</th>
+                            <th className="py-2 px-2 font-bold">{t.measurements.chest}</th>
+                            <th className="py-2 px-2 font-bold">{t.measurements.arms}</th>
+                            <th className="py-2 px-2 font-bold">{t.measurements.thighs}</th>
+                            <th className="py-2 px-2 font-bold">{t.measurementRecordChangeCol}</th>
+                            <th className="py-2 pl-2 text-right font-bold" />
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800/70">
+                          {(() => {
+                            const baseline = progress.measurementLogs[0];
+                            return [...progress.measurementLogs].reverse().map(entry => {
+                              const isBaseline = entry.date === baseline.date;
+                              let deltaSum = 0;
+                              let compared = 0;
+                              if (!isBaseline) {
+                                for (const k of ['waist', 'chest', 'arms', 'thighs'] as const) {
+                                  if (baseline[k] !== null && entry[k] !== null) {
+                                    deltaSum += entry[k]! - baseline[k]!;
+                                    compared += 1;
+                                  }
+                                }
+                              }
+                              return (
+                                <tr key={entry.date} className="text-slate-200">
+                                  <td className="py-2 pr-3 font-mono font-bold whitespace-nowrap text-slate-300">
+                                    {entry.date}
+                                  </td>
+                                  <td className="py-2 px-2 whitespace-nowrap">
+                                    {entry.waist !== null ? `${entry.waist} cm` : '—'}
+                                  </td>
+                                  <td className="py-2 px-2 whitespace-nowrap">
+                                    {entry.chest !== null ? `${entry.chest} cm` : '—'}
+                                  </td>
+                                  <td className="py-2 px-2 whitespace-nowrap">
+                                    {entry.arms !== null ? `${entry.arms} cm` : '—'}
+                                  </td>
+                                  <td className="py-2 px-2 whitespace-nowrap">
+                                    {entry.thighs !== null ? `${entry.thighs} cm` : '—'}
+                                  </td>
+                                  <td className="py-2 px-2 whitespace-nowrap font-bold">
+                                    {isBaseline ? (
+                                      <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+                                        {t.measurementRecordBaselineTag}
+                                      </span>
+                                    ) : compared > 0 ? (
+                                      <span
+                                        className={
+                                          deltaSum <= 0 ? 'text-emerald-300' : 'text-amber-300'
+                                        }
+                                      >
+                                        {deltaSum > 0 ? '+' : ''}
+                                        {deltaSum.toFixed(1)} cm
+                                      </span>
+                                    ) : (
+                                      '—'
+                                    )}
+                                  </td>
+                                  <td className="py-2 pl-2 text-right">
+                                    <button
+                                      type="button"
+                                      aria-label={t.measurementRecordDeleteAria(entry.date)}
+                                      onClick={() => handleDeleteMeasurementRecord(entry.date)}
+                                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-800 hover:text-rose-300 transition-colors"
+                                    >
+                                      <X size={13} />
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            });
+                          })()}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Excel Export Card */}

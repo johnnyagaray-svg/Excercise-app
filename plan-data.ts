@@ -2594,3 +2594,129 @@ export function claimDailyCompletionReward(
     alreadyClaimed: false
   };
 }
+
+export type BodyProgressSummary = {
+  startWeightKg: number | null;
+  currentWeightKg: number | null;
+  targetWeightKg: number | null;
+  weightChangeKg: number | null;
+  weightDirection: 'lose' | 'gain' | 'maintain' | null;
+  weightGoalProgressPct: number | null;
+  weightReductionPct: number | null;
+  measurementEntriesCount: number;
+  firstMeasurementDate: string | null;
+  latestMeasurementDate: string | null;
+  comparedSitesCount: number;
+  totalCmChange: number | null;
+  totalCmReduced: number | null;
+  measurementReductionPct: number | null;
+  waistChangeCm: number | null;
+  waistReductionPct: number | null;
+};
+
+const TAPE_SITE_KEYS = ['waist', 'chest', 'arms', 'thighs'] as const;
+
+export function calculateBodyProgressSummary(
+  progress: Pick<Progress, 'profile' | 'weightLogs' | 'measurementLogs'>
+): BodyProgressSummary {
+  const sortedWeights = [...progress.weightLogs].sort((a, b) => a.week - b.week);
+  const startWeightKg =
+    progress.profile.startingWeight ??
+    sortedWeights.find(entry => entry.week === 0)?.weight ??
+    sortedWeights[0]?.weight ??
+    null;
+  const currentWeightKg =
+    sortedWeights.at(-1)?.weight ?? progress.profile.startingWeight ?? null;
+  const targetWeightKg = progress.profile.targetWeight;
+
+  const weightChangeKg =
+    startWeightKg !== null && currentWeightKg !== null
+      ? Number((currentWeightKg - startWeightKg).toFixed(1))
+      : null;
+
+  let weightDirection: BodyProgressSummary['weightDirection'] = null;
+  let weightGoalProgressPct: number | null = null;
+  if (startWeightKg !== null && currentWeightKg !== null && targetWeightKg !== null) {
+    const span = targetWeightKg - startWeightKg;
+    if (Math.abs(span) < 0.05) {
+      weightDirection = 'maintain';
+      weightGoalProgressPct = Math.abs(currentWeightKg - targetWeightKg) < 0.05 ? 100 : 0;
+    } else if (span < 0) {
+      weightDirection = 'lose';
+      const raw = ((startWeightKg - currentWeightKg) / (startWeightKg - targetWeightKg)) * 100;
+      weightGoalProgressPct = Math.max(0, Math.min(100, Math.round(raw)));
+    } else {
+      weightDirection = 'gain';
+      const raw = ((currentWeightKg - startWeightKg) / (targetWeightKg - startWeightKg)) * 100;
+      weightGoalProgressPct = Math.max(0, Math.min(100, Math.round(raw)));
+    }
+  }
+
+  const weightReductionPct =
+    startWeightKg !== null && currentWeightKg !== null && startWeightKg > 0
+      ? Number((((startWeightKg - currentWeightKg) / startWeightKg) * 100).toFixed(1))
+      : null;
+
+  const sortedMeasurements = [...(progress.measurementLogs ?? [])].sort((a, b) =>
+    a.date.localeCompare(b.date)
+  );
+  const measurementEntriesCount = sortedMeasurements.length;
+  const firstMeasurement = sortedMeasurements[0] ?? null;
+  const latestMeasurement = sortedMeasurements.at(-1) ?? null;
+
+  let comparedSitesCount = 0;
+  let firstSum = 0;
+  let latestSum = 0;
+  if (measurementEntriesCount >= 2 && firstMeasurement && latestMeasurement) {
+    for (const key of TAPE_SITE_KEYS) {
+      const a = firstMeasurement[key];
+      const b = latestMeasurement[key];
+      if (a !== null && b !== null && a > 0) {
+        comparedSitesCount += 1;
+        firstSum += a;
+        latestSum += b;
+      }
+    }
+  }
+
+  const totalCmChange =
+    comparedSitesCount > 0 ? Number((latestSum - firstSum).toFixed(1)) : null;
+  const totalCmReduced =
+    comparedSitesCount > 0 ? Number((firstSum - latestSum).toFixed(1)) : null;
+  const measurementReductionPct =
+    comparedSitesCount > 0 && firstSum > 0
+      ? Number((((firstSum - latestSum) / firstSum) * 100).toFixed(1))
+      : null;
+
+  const waistChangeCm =
+    measurementEntriesCount >= 2 &&
+    firstMeasurement?.waist !== null &&
+    firstMeasurement?.waist !== undefined &&
+    latestMeasurement?.waist !== null &&
+    latestMeasurement?.waist !== undefined
+      ? Number((latestMeasurement.waist - firstMeasurement.waist).toFixed(1))
+      : null;
+  const waistReductionPct =
+    waistChangeCm !== null && firstMeasurement?.waist && firstMeasurement.waist > 0
+      ? Number((((firstMeasurement.waist - (latestMeasurement?.waist ?? firstMeasurement.waist)) / firstMeasurement.waist) * 100).toFixed(1))
+      : null;
+
+  return {
+    startWeightKg,
+    currentWeightKg,
+    targetWeightKg,
+    weightChangeKg,
+    weightDirection,
+    weightGoalProgressPct,
+    weightReductionPct,
+    measurementEntriesCount,
+    firstMeasurementDate: firstMeasurement?.date ?? null,
+    latestMeasurementDate: latestMeasurement?.date ?? null,
+    comparedSitesCount,
+    totalCmChange,
+    totalCmReduced,
+    measurementReductionPct,
+    waistChangeCm,
+    waistReductionPct
+  };
+}

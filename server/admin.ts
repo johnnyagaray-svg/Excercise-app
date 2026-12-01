@@ -53,6 +53,7 @@ const ADMIN_USER_JOIN_SQL = `
     up.fasting_hours,
     up.weight_logs,
     up.measurements,
+    up.measurement_logs,
     up.rewards,
     up.preferred_lang,
     up.updated_at AS progress_updated_at,
