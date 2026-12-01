@@ -13,8 +13,8 @@ services:
     healthCheckPath: /api/health
     # --include=dev is required because @tailwindcss/vite, @vitejs/plugin-react, typescript, and vite are in devDependencies.
     buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npm run db:migrate:prod
-    startCommand: npm start
+    # Render free tier does not support preDeployCommand; migrations are idempotent so running before start is safe.
+    startCommand: npm run db:migrate:prod && npm start
     envVars:
       - key: NODE_ENV
         value: production
