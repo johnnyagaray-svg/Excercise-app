@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client", "node"]
+  },
+  "include": [
+    "main.tsx",
+    "muscle_house_plan.tsx",
+    "DashboardPage.tsx",
+    "AdminPanel.tsx",
+    "AuthScreen.tsx",
+    "auth-client.ts",
+    "catalog.ts",
+    "progress.ts",
+    "plan-data.ts",
+    "i18n.ts",
+    "use-progress.ts",
+    "vite.config.ts"
+  ]
+}

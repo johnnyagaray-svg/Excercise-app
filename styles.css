@@ -1,0 +1,19 @@
+@import "tailwindcss" source(none);
+@source "./muscle_house_plan.tsx";
+@source "./DashboardPage.tsx";
+@source "./AuthScreen.tsx";
+@source "./AdminPanel.tsx";
+
+:root {
+  color-scheme: dark;
+  background: #020617;
+}
+
+button:not(:disabled), select {
+  cursor: pointer;
+}
+
+:where(button, a, select, input, textarea):focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+}
