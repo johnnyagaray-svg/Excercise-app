@@ -14,6 +14,7 @@ import type {
   RewardLevelKey
 } from './plan-data.js';
 import type { BiologicalSex, Habits, Measurements, ProteinGoal, RewardBadgeId } from './progress.js';
+import type { PeptideCategory } from './peptides-data.js';
 
 export type Lang = 'en' | 'es';
 
@@ -1548,6 +1549,7 @@ export const APP_TEXT = {
       gymwp: 'Workout Logger',
       nutrition: 'Macros & Meals',
       analytics: 'Body Analytics',
+      peptides: 'Peptide Library',
       admin: 'Admin & Database'
     },
     setupCallout: 'Set your sex, weight & height in Body Analytics →',
@@ -1901,6 +1903,7 @@ export const APP_TEXT = {
       gymwp: 'Registro Entreno',
       nutrition: 'Macros y Comidas',
       analytics: 'Análisis Corporal',
+      peptides: 'Péptidos',
       admin: 'Admin y Base de Datos'
     },
     setupCallout: 'Configura tu sexo, peso y estatura en Análisis Corporal →',
@@ -3415,5 +3418,130 @@ export const DASHBOARD_TEXT = {
         desc: 'Acumula al menos 500 puntos XP en total.'
       }
     } satisfies Record<RewardBadgeId, { title: string; desc: string }>
+  }
+} as const;
+
+export const PEPTIDES_TEXT = {
+  en: {
+    badge: 'Reference Catalog · Educational Only',
+    title: 'Peptide Reference Library',
+    subtitle:
+      'Browse 73 cataloged compounds with categories, listed presentations, editorial protocol labels, and source PubMed/PMC research links.',
+    disclaimerTitle: 'Educational Reference · Clinical Review Required',
+    disclaimerBody:
+      'This library is for informational and editorial reference only and is not medical advice. Dosing instructions and preparation/reconstitution steps are excluded. Listed research links come directly from the source catalog and have not been independently verified.',
+    kpiTotal: 'Compounds',
+    kpiCategories: 'Categories',
+    kpiNew: 'Marked New',
+    kpiWithResearch: 'With Studies',
+    searchPlaceholder: 'Search peptide, category, presentation, or description…',
+    searchAria: 'Search peptide library',
+    clearFilters: 'Clear filters',
+    filterAll: 'All',
+    filterNewOnly: 'New',
+    filterWithLinks: 'With Research Links',
+    resultsCount: (shown: number, total: number) => `Showing ${shown} of ${total} entries`,
+    noResults: 'No peptides match your current search or filter.',
+    newBadge: 'NEW',
+    noPresentations: 'No presentation listed',
+    studiesCount: (n: number) => (n === 1 ? '1 study link' : `${n} study links`),
+    noListedLinks: 'No direct links listed',
+    viewDetails: 'View Reference Card',
+    closeModalAria: 'Close peptide details',
+    closeButton: 'Close',
+    summaryHeading: 'Catalog Summary (Original Spanish)',
+    presentationsHeading: 'Listed Presentations',
+    protocolHeading: 'Protocol Metadata (Editorial Review)',
+    protocolStatusBadge: 'Requires Clinical Review',
+    protocolLabel: 'Publisher Label',
+    protocolSectionsLabel: 'Catalog Sections (Dosing & Prep Excluded)',
+    protocolExcludedNote:
+      'Dosing instructions and reconstitution/preparation steps are intentionally omitted pending clinical review.',
+    researchHeading: 'Listed Research Links',
+    researchDisclaimer:
+      'Links are preserved as listed by the source catalog. Paper identity, relevance, and conclusions have not been independently verified.',
+    unresolvedLinksNote: (count: number) =>
+      `${count} additional unresolved or generic search ${count === 1 ? 'link' : 'links'} noted in source.`,
+    noResearchLinksDetail: 'No direct publication URLs were listed for this entry in the source catalog.',
+    sourcePageLink: 'Open Source Reference Page',
+    categories: {
+      Adelgazamiento: 'Weight Management',
+      'Anti-aging': 'Anti-Aging',
+      Antioxidante: 'Antioxidant',
+      Biorregulador: 'Bioregulator',
+      Cardiovascular: 'Cardiovascular',
+      Estética: 'Aesthetics',
+      'GH / Secretagogos': 'GH / Secretagogues',
+      Hormonal: 'Hormonal',
+      Inmunidad: 'Immunity',
+      Metabolismo: 'Metabolism',
+      Neuroprotección: 'Neuroprotection',
+      Nootrópicos: 'Nootropics',
+      Performance: 'Performance',
+      Recuperación: 'Recovery',
+      Sexual: 'Sexual Health',
+      'Sueño / Recuperación': 'Sleep / Recovery'
+    } satisfies Record<PeptideCategory, string>
+  },
+  es: {
+    badge: 'Catálogo de Referencia · Solo Educativo',
+    title: 'Biblioteca de Referencia de Péptidos',
+    subtitle:
+      'Explora 73 compuestos catalogados con categorías, presentaciones listadas, etiquetas editoriales de protocolo y enlaces de investigación.',
+    disclaimerTitle: 'Referencia Educativa · Requiere Revisión Clínica',
+    disclaimerBody:
+      'Esta biblioteca es únicamente informativa y de revisión editorial; no constituye consejo médico. Se excluyen instrucciones de dosificación y pasos de reconstitución/preparación. Los enlaces científicos provienen de la fuente original y no han sido verificados de forma independiente.',
+    kpiTotal: 'Compuestos',
+    kpiCategories: 'Categorías',
+    kpiNew: 'Nuevos',
+    kpiWithResearch: 'Con Estudios',
+    searchPlaceholder: 'Buscar péptido, categoría, presentación o descripción…',
+    searchAria: 'Buscar en la biblioteca de péptidos',
+    clearFilters: 'Limpiar filtros',
+    filterAll: 'Todos',
+    filterNewOnly: 'Nuevos',
+    filterWithLinks: 'Con Enlaces de Estudio',
+    resultsCount: (shown: number, total: number) => `Mostrando ${shown} de ${total} fichas`,
+    noResults: 'Ningún péptido coincide con tu búsqueda o filtro actual.',
+    newBadge: 'NUEVO',
+    noPresentations: 'Sin presentación listada',
+    studiesCount: (n: number) => (n === 1 ? '1 enlace científico' : `${n} enlaces científicos`),
+    noListedLinks: 'Sin enlaces directos listados',
+    viewDetails: 'Ver Ficha de Referencia',
+    closeModalAria: 'Cerrar detalle de péptido',
+    closeButton: 'Cerrar',
+    summaryHeading: 'Resumen del Catálogo',
+    presentationsHeading: 'Presentaciones Listadas',
+    protocolHeading: 'Metadatos de Protocolo (Revisión Editorial)',
+    protocolStatusBadge: 'Requiere Revisión Clínica',
+    protocolLabel: 'Etiqueta de la Fuente',
+    protocolSectionsLabel: 'Secciones del Catálogo (Sin Dosis ni Preparación)',
+    protocolExcludedNote:
+      'Las instrucciones de dosificación y los pasos de reconstitución/preparación se omiten intencionalmente hasta contar con revisión clínica.',
+    researchHeading: 'Enlaces de Investigación Listados',
+    researchDisclaimer:
+      'Los enlaces se conservan tal como aparecen en el catálogo fuente. Su identidad, relevancia y conclusiones no han sido verificadas de forma independiente.',
+    unresolvedLinksNote: (count: number) =>
+      `${count} ${count === 1 ? 'enlace adicional sin resolver o genérico reportado' : 'enlaces adicionales sin resolver o genéricos reportados'} en la fuente.`,
+    noResearchLinksDetail: 'No se listaron enlaces directos a publicaciones para esta ficha en el catálogo fuente.',
+    sourcePageLink: 'Abrir Ficha en la Fuente',
+    categories: {
+      Adelgazamiento: 'Adelgazamiento',
+      'Anti-aging': 'Anti-aging',
+      Antioxidante: 'Antioxidante',
+      Biorregulador: 'Biorregulador',
+      Cardiovascular: 'Cardiovascular',
+      Estética: 'Estética',
+      'GH / Secretagogos': 'GH / Secretagogos',
+      Hormonal: 'Hormonal',
+      Inmunidad: 'Inmunidad',
+      Metabolismo: 'Metabolismo',
+      Neuroprotección: 'Neuroprotección',
+      Nootrópicos: 'Nootrópicos',
+      Performance: 'Performance',
+      Recuperación: 'Recuperación',
+      Sexual: 'Sexual',
+      'Sueño / Recuperación': 'Sueño / Recuperación'
+    } satisfies Record<PeptideCategory, string>
   }
 } as const;

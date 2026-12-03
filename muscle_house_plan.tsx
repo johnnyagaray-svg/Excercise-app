@@ -30,6 +30,7 @@ import AuthScreen from './AuthScreen';
 import AdminPanel from './AdminPanel';
 import DashboardPage from './DashboardPage';
 import type { DashboardTabTarget } from './DashboardPage';
+import PeptideLibraryPage from './PeptideLibraryPage';
 import {
   Activity, Utensils, Dumbbell, Droplets, Moon, CheckCircle,
   HeartPulse, Flame, Pizza, Target, TrendingDown, Scale,
@@ -37,12 +38,12 @@ import {
   Plus, Minus, Award, Zap, ChevronDown, ChevronUp,
   Trophy, Sparkles, Clock, Check, Ruler,
   BookOpen, RefreshCw, X, Search, LogOut, User,
-  FileSpreadsheet, Download, ShieldCheck, LayoutDashboard
+  FileSpreadsheet, Download, ShieldCheck, LayoutDashboard, FlaskConical
 } from 'lucide-react';
 
 export { EXERCISE_BANK };
 
-type Tab = 'dashboard' | 'today' | 'gymwp' | 'nutrition' | 'analytics' | 'admin';
+type Tab = 'dashboard' | 'today' | 'gymwp' | 'nutrition' | 'analytics' | 'peptides' | 'admin';
 type ProfileField = 'startingWeight' | 'targetWeight' | 'heightCm';
 type ProfileErrorState = { field: ProfileField; min: number; max: number } | null;
 
@@ -1191,7 +1192,7 @@ const MuscleHouseTracker = ({
         <nav
           aria-label={t.navAria}
           className={`mb-6 grid grid-cols-2 gap-1 rounded-2xl border border-slate-800/90 bg-slate-900/90 p-1.5 shadow-inner ${
-            isAdmin ? 'sm:grid-cols-3 md:grid-cols-6' : 'sm:grid-cols-5'
+            isAdmin ? 'sm:grid-cols-4 md:grid-cols-7' : 'sm:grid-cols-3 md:grid-cols-6'
           }`}
         >
           {(
@@ -1201,6 +1202,7 @@ const MuscleHouseTracker = ({
               { id: 'gymwp', icon: <Dumbbell size={17} />, label: t.tabs.gymwp },
               { id: 'nutrition', icon: <Utensils size={17} />, label: t.tabs.nutrition },
               { id: 'analytics', icon: <ChartIcon size={17} />, label: t.tabs.analytics },
+              { id: 'peptides', icon: <FlaskConical size={17} />, label: t.tabs.peptides },
               ...(isAdmin
                 ? [{ id: 'admin' as const, icon: <ShieldCheck size={17} />, label: t.tabs.admin }]
                 : [])
@@ -1210,8 +1212,8 @@ const MuscleHouseTracker = ({
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               aria-current={activeTab === tab.id ? 'page' : undefined}
-              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2.5 text-xs font-bold transition-all sm:gap-2 sm:px-3 sm:text-sm ${
-                !isAdmin ? 'last:col-span-2 sm:last:col-span-1' : ''
+              className={`flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2.5 text-xs font-bold transition-all sm:gap-2 sm:px-2.5 sm:text-xs ${
+                isAdmin ? 'last:col-span-2 sm:last:col-span-1' : ''
               } ${
                 activeTab === tab.id
                   ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20'
@@ -3093,7 +3095,12 @@ const MuscleHouseTracker = ({
         )}
 
         {/* =========================================================
-            TAB 5: ADMIN CONSOLE & INTERNAL DATABASE REPORTS (ADMIN ONLY)
+            TAB 5: PEPTIDE REFERENCE LIBRARY
+           ========================================================= */}
+        {activeTab === 'peptides' && <PeptideLibraryPage lang={lang} />}
+
+        {/* =========================================================
+            TAB 6: ADMIN CONSOLE & INTERNAL DATABASE REPORTS (ADMIN ONLY)
            ========================================================= */}
         {activeTab === 'admin' && isAdmin && (
           <AdminPanel

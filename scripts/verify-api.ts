@@ -23,9 +23,11 @@ import {
   DASHBOARD_TEXT,
   EXCEL_TEXT,
   EXERCISE_TRANSLATIONS_ES,
+  PEPTIDES_TEXT,
   localizeMealChoice,
   localizeMealTag
 } from '../i18n.js';
+import { PEPTIDE_CATEGORIES, PEPTIDE_LIBRARY } from '../peptides-data.js';
 import {
   BADGE_UNLOCK_XP,
   CATEGORIES,
@@ -3458,6 +3460,28 @@ async function run(): Promise<void> {
     assert.deepEqual(parsedLegacyForMeas.measurementLogs, []);
 
     console.log('[verify-api] 23. Tape measurement history (measurementLogs) & weight/measurement reduction % checks passed.');
+
+    // 24. Peptide Reference Library catalog integrity & bilingual category coverage
+    assert.equal(PEPTIDE_LIBRARY.length, 73);
+    const seenPeptideIds = new Set<number>();
+    let newBadgeCount = 0;
+    for (const entry of PEPTIDE_LIBRARY) {
+      assert.ok(!seenPeptideIds.has(entry.id), `Duplicate peptide id ${entry.id}`);
+      seenPeptideIds.add(entry.id);
+      assert.ok(entry.name.trim().length > 0);
+      assert.ok(entry.descriptionEs.trim().length > 0);
+      assert.equal(entry.protocol.publicationStatus, 'requires_clinical_review');
+      assert.ok(PEPTIDE_CATEGORIES.includes(entry.sourceCategory));
+      assert.ok(PEPTIDES_TEXT.en.categories[entry.sourceCategory].length > 0);
+      assert.ok(PEPTIDES_TEXT.es.categories[entry.sourceCategory].length > 0);
+      for (const link of entry.research.sourceListedLinks) {
+        assert.ok(link.startsWith('https://'), `Expected https research link, got ${link}`);
+      }
+      if (entry.sourceNewBadge) newBadgeCount += 1;
+    }
+    assert.equal(seenPeptideIds.size, 73);
+    assert.equal(newBadgeCount, 8);
+    console.log('[verify-api] 24. Peptide Reference Library (73 entries, 16 categories, clinical-review metadata) checks passed.');
 
     console.log('[verify-api] ALL CHECKS PASSED!');
   } finally {
