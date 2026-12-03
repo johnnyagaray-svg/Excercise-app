@@ -3,6 +3,8 @@
 @source "./DashboardPage.tsx";
 @source "./AuthScreen.tsx";
 @source "./AdminPanel.tsx";
+@source "./PeptideLibraryPage.tsx";
+@source "./PeptideToolsPage.tsx";
 
 :root {
   color-scheme: dark;

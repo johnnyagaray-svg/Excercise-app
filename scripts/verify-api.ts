@@ -29,6 +29,18 @@ import {
 } from '../i18n.js';
 import { PEPTIDE_CATEGORIES, PEPTIDE_LIBRARY } from '../peptides-data.js';
 import {
+  BODY_AREAS,
+  GUIDES,
+  GUIDE_GROUPS,
+  REFERENCE_STACKS
+} from '../peptide-tools-content.js';
+import {
+  calendarFile,
+  convertSolution,
+  isCalendarDate,
+  scheduleEvents
+} from '../peptide-tools-logic.js';
+import {
   BADGE_UNLOCK_XP,
   CATEGORIES,
   DAILY_COMPLETION_XP,
@@ -3482,6 +3494,99 @@ async function run(): Promise<void> {
     assert.equal(seenPeptideIds.size, 73);
     assert.equal(newBadgeCount, 8);
     console.log('[verify-api] 24. Peptide Reference Library (73 entries, 16 categories, clinical-review metadata) checks passed.');
+
+    // 25. Peptide Tools (Panel totals, Schedule + .ics, Map areas, Stacks, Calculator acceptance example, Learn guides)
+    let entriesWithSpecificLinks = 0;
+    let totalSpecificLinks = 0;
+    let totalUnresolvedLinks = 0;
+    for (const entry of PEPTIDE_LIBRARY) {
+      if (entry.research.sourceListedLinks.length > 0) entriesWithSpecificLinks += 1;
+      totalSpecificLinks += entry.research.sourceListedLinks.length;
+      totalUnresolvedLinks += entry.research.unresolvedSourceLinks;
+    }
+    assert.equal(entriesWithSpecificLinks, 35);
+    assert.equal(totalSpecificLinks, 112);
+    assert.equal(totalUnresolvedLinks, 108);
+    assert.equal(REFERENCE_STACKS.length, 10);
+    assert.equal(GUIDE_GROUPS.length, 4);
+    assert.equal(GUIDES.length, 12);
+    assert.equal(BODY_AREAS.length, 7);
+
+    // Schedule recurrence (once, daily, weekly, 366 inclusive days limit) + .ics export
+    assert.equal(isCalendarDate('2026-12-03'), true);
+    assert.equal(isCalendarDate('2026-02-30'), false);
+
+    const weeklyPlan = {
+      id: 'plan-weekly-1',
+      title: 'Recordatorio semanal; prueba, 1',
+      start: '2026-12-01',
+      end: '2026-12-22',
+      frequency: 'weekly' as const,
+      entries: [6, 62]
+    };
+    const weeklyEvents = scheduleEvents(weeklyPlan);
+    assert.deepEqual(
+      weeklyEvents.map(e => e.date),
+      ['2026-12-01', '2026-12-08', '2026-12-15', '2026-12-22']
+    );
+    assert.equal(weeklyEvents[0].uid, 'plan-weekly-1-2026-12-01');
+
+    const ics = calendarFile(weeklyEvents, new Date('2026-12-01T12:00:00Z'));
+    assert.ok(ics.includes('BEGIN:VCALENDAR'));
+    assert.ok(ics.includes('UID:plan-weekly-1-2026-12-01@muscle-house'));
+    assert.ok(ics.includes('DTSTART;VALUE=DATE:20261201'));
+    assert.ok(ics.includes('SUMMARY:Recordatorio semanal\\; prueba\\, 1'));
+    assert.ok(ics.includes('END:VCALENDAR'));
+
+    // Range > 366 inclusive days rejected
+    assert.deepEqual(
+      scheduleEvents({
+        ...weeklyPlan,
+        start: '2026-01-01',
+        end: '2027-01-02',
+        frequency: 'daily'
+      }),
+      []
+    );
+
+    // Calculator acceptance example from muscle-house-peptide-tools.json
+    const calcAccept = convertSolution({
+      mass: '5',
+      volume: '2',
+      target: '250',
+      unit: 'mcg',
+      capacity: '0.5',
+      graduationsPerMl: '100'
+    });
+    assert.ok(calcAccept !== null);
+    assert.equal(calcAccept.concentration, 2.5);
+    assert.equal(calcAccept.measuredMl, 0.1);
+    assert.equal(calcAccept.marks, 10);
+    assert.equal(calcAccept.portionCount, 20);
+    assert.equal(calcAccept.exceedsAvailable, false);
+    assert.equal(calcAccept.exceedsCapacity, false);
+
+    // Decimal comma + overflow flags + invalid inputs
+    const calcCommaOverflow = convertSolution({
+      mass: '5',
+      volume: '2',
+      target: '6',
+      unit: 'mg',
+      capacity: '0,5',
+      graduationsPerMl: '100'
+    });
+    assert.ok(calcCommaOverflow !== null);
+    assert.equal(calcCommaOverflow.exceedsAvailable, true);
+    assert.equal(calcCommaOverflow.exceedsCapacity, true);
+    assert.equal(
+      convertSolution({ mass: '0', volume: '2', target: '250', unit: 'mcg', capacity: '1' }),
+      null
+    );
+    assert.equal(
+      convertSolution({ mass: '5', volume: '-1', target: '250', unit: 'mcg', capacity: '1' }),
+      null
+    );
+    console.log('[verify-api] 25. Peptide tools (totals, recurring schedule/.ics, 7 map areas, 10 stacks, calculator example, 12 guides) passed.');
 
     console.log('[verify-api] ALL CHECKS PASSED!');
   } finally {
