@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, CalendarDays, Calculator, ExternalLink, FlaskConical, LayoutDashboard, Layers3, MapPin, Trash2 } from 'lucide-react';
+import { BookOpen, CalendarDays, Calculator, FlaskConical, LayoutDashboard, Layers3, MapPin, Trash2 } from 'lucide-react';
 import type { Lang } from './i18n';
 import { PEPTIDE_CATEGORIES, PEPTIDE_LIBRARY } from './peptides-data';
-import { BODY_AREAS, GUIDES, GUIDE_GROUPS, REFERENCE_STACKS, REFERENCE_URL } from './peptide-tools-content';
+import { BODY_AREAS, GUIDES, GUIDE_GROUPS, REFERENCE_STACKS } from './peptide-tools-content';
 import { calendarFile, convertSolution, isCalendarDate, scheduleEvents } from './peptide-tools-logic';
 import type { ConversionInput, Frequency, SchedulePlan } from './peptide-tools-logic';
 import PeptideLibraryPage from './PeptideLibraryPage';
@@ -46,12 +46,6 @@ function readList<T>(key: string): T[] {
   } catch {
     return [];
   }
-}
-
-function Source({ path, tr }: { path: string } & Locale) {
-  return <a className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-300 hover:underline" href={REFERENCE_URL + path} target="_blank" rel="noreferrer">
-    {tr('Consultar fuente', 'View source')} <ExternalLink size={14} aria-hidden />
-  </a>;
 }
 
 function PeptidePicker({ selected, change, tr }: Locale & { selected: number[]; change: (ids: number[]) => void }) {
@@ -225,9 +219,8 @@ function Stacks({ stacks, save, ...locale }: Locale & { stacks: SavedStack[]; sa
   const [entries, setEntries] = useState<number[]>([]);
   const groups = [...new Map(REFERENCE_STACKS.map(stack => [stack.group[0], stack.group])).values()];
   return <section className={card + ' space-y-4'}>
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><h2 className={heading}>{tr('Biblioteca de stacks', 'Stack library')}</h2><p className={subtle}>{tr('Consulta la composición que figura en la fuente y guarda tus propias listas de fichas.', 'See the composition listed by the source and save your own lists of entries.')}</p></div>
-      <Source path="/stacks" {...locale} />
+    <div>
+      <h2 className={heading}>{tr('Biblioteca de stacks', 'Stack library')}</h2><p className={subtle}>{tr('Consulta la composición que figura en la fuente y guarda tus propias listas de fichas.', 'See the composition listed by the source and save your own lists of entries.')}</p>
     </div>
     <div className="flex flex-wrap gap-2">
       <button type="button" className={button} aria-pressed={mode === 'reference'} onClick={() => setMode('reference')}>{tr('Catálogo de referencia', 'Reference catalog')}</button>
@@ -295,7 +288,6 @@ function SolutionCalculator({ favorites, save, ...locale }: Locale & { favorites
     {tab === 'labels' ? <div className="space-y-2">
       <h3 className="font-bold">{tr('Datos que debes identificar', 'What to identify')}</h3>
       <p className={subtle}>{tr('Revisa la ficha del producto para identificar el diluyente específico, el volumen final y las condiciones de almacenamiento. La concentración se obtiene dividiendo la cantidad total por el volumen final.', 'Check the product reference for the specified diluent, final volume and storage conditions. Concentration is total mass divided by final volume.')}</p>
-      <Source path="/calculator" {...locale} />
     </div> : <div className={grid}>
       <div className="grid gap-3 sm:grid-cols-2">
         {inputs.map(([key, label]) => <label className="block space-y-1" key={key}>
@@ -328,23 +320,152 @@ function SolutionCalculator({ favorites, save, ...locale }: Locale & { favorites
   </section>;
 }
 
-function Learn({ tr, ...rest }: Locale) {
+function Learn({ tr }: Locale) {
   const [query, setQuery] = useState('');
   const [group, setGroup] = useState(-1);
-  const matches = GUIDES.filter(guide => (group === -1 || guide.group === group) &&
-    tr(guide.title[0], guide.title[1]).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
-  return <section className={card + ' space-y-4'}>
-    <div className="flex flex-wrap justify-between gap-3"><div><h2 className={heading}>{tr('Aprende', 'Learn')}</h2><p className={subtle}>{tr('Guías breves para consultar fichas, etiquetas y estudios.', 'Short guides to reading entries, labels and studies.')}</p></div><Source path="/learn" tr={tr} {...rest} /></div>
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const matches = GUIDES.filter(guide => {
+    if (group !== -1 && guide.group !== group) return false;
+    if (!normalizedQuery) return true;
+    const titleText = tr(guide.title[0], guide.title[1]).toLocaleLowerCase();
+    const bodyText = tr(guide.body[0], guide.body[1]).toLocaleLowerCase();
+    const sectionsText = guide.sections
+      .map(s => `${tr(s.heading[0], s.heading[1])} ${tr(s.text[0], s.text[1])}`)
+      .join(' ')
+      .toLocaleLowerCase();
+    return (
+      titleText.includes(normalizedQuery) ||
+      bodyText.includes(normalizedQuery) ||
+      sectionsText.includes(normalizedQuery)
+    );
+  });
+
+  return <section className={card + ' space-y-5'}>
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className={heading}>{tr('Aprende', 'Learn')}</h2>
+        <span className="rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-200">
+          {matches.length} / {GUIDES.length} {tr('guías', 'guides')}
+        </span>
+      </div>
+      <p className={subtle}>
+        {tr(
+          'Guías educativas completas para interpretar fichas, presentaciones, estudios científicos y buenas prácticas de registro.',
+          'Comprehensive educational guides for reading reference entries, product formats, scientific studies, and safe logging practices.'
+        )}
+      </p>
+    </div>
+
     <div className="grid gap-2 sm:grid-cols-2">
-      <input className={field} aria-label={tr('Buscar guías', 'Search guides')} placeholder={tr('Buscar guías', 'Search guides')} value={query} onChange={e => setQuery(e.target.value)} />
-      <select className={field} aria-label={tr('Filtrar por tema', 'Filter by topic')} value={group} onChange={e => setGroup(Number(e.target.value))}><option value={-1}>{tr('Todos los temas', 'All topics')}</option>
-        {GUIDE_GROUPS.map((item, index) => <option key={item[0]} value={index}>{tr(item[0], item[1])}</option>)}
+      <input
+        className={field}
+        aria-label={tr('Buscar guías', 'Search guides')}
+        placeholder={tr('Buscar por título o contenido…', 'Search by title or topic…')}
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+      />
+      <select
+        className={field}
+        aria-label={tr('Filtrar por tema', 'Filter by topic')}
+        value={group}
+        onChange={e => setGroup(Number(e.target.value))}
+      >
+        <option value={-1}>{tr('Todos los temas', 'All topics')} ({GUIDES.length})</option>
+        {GUIDE_GROUPS.map((item, index) => (
+          <option key={item[0]} value={index}>
+            {tr(item[0], item[1])} ({GUIDES.filter(g => g.group === index).length})
+          </option>
+        ))}
       </select>
     </div>
+
+    <div className="flex flex-wrap gap-1.5">
+      <button
+        type="button"
+        aria-pressed={group === -1}
+        onClick={() => setGroup(-1)}
+        className={`rounded-xl border px-2.5 py-1 text-xs font-bold transition-colors ${
+          group === -1
+            ? 'border-blue-500/70 bg-blue-600/25 text-white'
+            : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
+        }`}
+      >
+        {tr('Todos', 'All')} ({GUIDES.length})
+      </button>
+      {GUIDE_GROUPS.map((item, index) => (
+        <button
+          key={item[0]}
+          type="button"
+          aria-pressed={group === index}
+          onClick={() => setGroup(index)}
+          className={`rounded-xl border px-2.5 py-1 text-xs font-bold transition-colors ${
+            group === index
+              ? 'border-blue-500/70 bg-blue-600/25 text-white'
+              : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          {tr(item[0], item[1])} ({GUIDES.filter(g => g.group === index).length})
+        </button>
+      ))}
+    </div>
+
     {!matches.length && <p className={subtle}>{tr('No se encontraron guías.', 'No guides found.')}</p>}
-    <div className="grid gap-2 sm:grid-cols-2">{matches.map(guide => <details key={guide.title[0]} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-      <summary className="cursor-pointer font-bold">{tr(guide.title[0], guide.title[1])}</summary><p className="mt-2 text-sm leading-relaxed text-slate-300">{tr(guide.body[0], guide.body[1])}</p>
-    </details>)}</div>
+
+    <div className="grid gap-3 md:grid-cols-2">
+      {matches.map(guide => {
+        const topic = GUIDE_GROUPS[guide.group];
+        return (
+          <details
+            key={guide.title[0]}
+            className="group rounded-2xl border border-slate-800 bg-slate-950 p-4 sm:p-5 open:border-blue-500/40 transition-colors"
+          >
+            <summary className="cursor-pointer list-none space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-lg border border-blue-500/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-bold text-blue-300">
+                  {tr(topic[0], topic[1])}
+                </span>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {guide.readMinutes} min · {guide.sections.length} {tr('secciones', 'sections')}
+                </span>
+              </div>
+              <div className="text-base font-black text-white group-hover:text-blue-200 transition-colors">
+                {tr(guide.title[0], guide.title[1])}
+              </div>
+              <p className="text-xs sm:text-sm leading-relaxed text-slate-400">
+                {tr(guide.body[0], guide.body[1])}
+              </p>
+              <div className="text-xs font-bold text-blue-400 group-open:hidden">
+                {tr('Leer guía completa →', 'Read full guide →')}
+              </div>
+            </summary>
+
+            <div className="mt-4 space-y-4 border-t border-slate-800 pt-4">
+              {guide.sections.map(sec => (
+                <div key={sec.heading[0]} className="space-y-1">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-blue-300">
+                    {tr(sec.heading[0], sec.heading[1])}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-slate-300">
+                    {tr(sec.text[0], sec.text[1])}
+                  </p>
+                </div>
+              ))}
+
+              <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3.5 space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                  {tr('Puntos clave', 'Key takeaways')}
+                </div>
+                <ul className="space-y-1.5 text-xs sm:text-sm text-slate-200 list-disc pl-4">
+                  {guide.keyTakeaways.map(point => (
+                    <li key={point[0]}>{tr(point[0], point[1])}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </details>
+        );
+      })}
+    </div>
   </section>;
 }
 

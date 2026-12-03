@@ -13,7 +13,6 @@ import {
 import { PEPTIDES_TEXT, type Lang } from './i18n';
 import {
   PEPTIDE_CATEGORIES,
-  PEPTIDE_CATALOG_META,
   PEPTIDE_LIBRARY,
   type PeptideCategory,
   type PeptideEntry
@@ -136,16 +135,6 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{t.subtitle}</p>
           </div>
-
-          <a
-            href={PEPTIDE_CATALOG_META.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 self-start rounded-2xl border border-slate-700 bg-slate-950/80 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 transition-colors shrink-0"
-          >
-            <ExternalLink size={14} className="text-blue-400" />
-            <span>{t.sourcePageLink}</span>
-          </a>
         </div>
 
         {/* Educational & Clinical Review Disclaimer */}
@@ -512,16 +501,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
-              <a
-                href={activeEntry.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-300 hover:text-blue-200"
-              >
-                <ExternalLink size={14} />
-                <span>{t.sourcePageLink}</span>
-              </a>
+            <div className="flex justify-end pt-2 border-t border-slate-800">
               <button
                 type="button"
                 onClick={() => setActiveEntry(null)}
