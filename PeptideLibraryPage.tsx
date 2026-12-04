@@ -10,7 +10,13 @@ import {
   X
 } from 'lucide-react';
 import { PEPTIDES_TEXT, type Lang } from './i18n';
-import { REVIEWED_RESEARCH } from './peptide-research';
+import {
+  FDA_COMPOUNDING_NAMES,
+  FDA_COMPOUNDING_SOURCE,
+  REVIEWED_RESEARCH,
+  WORKBOOK_IDENTIFIERS,
+  WORKBOOK_NOTES,
+} from './peptide-research';
 import {
   PEPTIDE_CATALOG_META,
   PEPTIDE_CATEGORIES,
@@ -24,6 +30,7 @@ type PeptideLibraryPageProps = {
 };
 
 const RESEARCH_LEVELS = {
+  computational: { es: 'Estudio computacional', en: 'Computational study' },
   preclinical: { es: 'Evidencia preclínica', en: 'Preclinical evidence' },
   human: { es: 'Estudio en personas', en: 'Human study' },
   label: { es: 'Prospecto de referencia', en: 'Reference prescribing information' },
@@ -34,7 +41,7 @@ const RESEARCH_LEVELS = {
 function researchLinkCount(entry: PeptideEntry): number {
   const source = REVIEWED_RESEARCH.get(entry.id)?.source;
   const links = entry.research.sourceListedLinks;
-  return links.length + (source && !links.includes(source.url) ? 1 : 0);
+  return links.length + (source && !links.includes(source.url) ? 1 : 0) + (FDA_COMPOUNDING_NAMES[entry.id] ? 1 : 0);
 }
 
 function formatResearchLinkLabel(url: string): string {
@@ -74,6 +81,9 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
   const [onlyWithStudies, setOnlyWithStudies] = useState(false);
   const [activeEntry, setActiveEntry] = useState<PeptideEntry | null>(null);
   const reviewedResearch = activeEntry ? REVIEWED_RESEARCH.get(activeEntry.id) : undefined;
+  const workbookIdentifier = activeEntry ? WORKBOOK_IDENTIFIERS[activeEntry.id] : undefined;
+  const workbookNote = activeEntry ? WORKBOOK_NOTES[activeEntry.id] : undefined;
+  const fdaCompoundingName = activeEntry ? FDA_COMPOUNDING_NAMES[activeEntry.id] : undefined;
   const additionalLinks = activeEntry?.research.sourceListedLinks.filter(url => url !== reviewedResearch?.source.url) ?? [];
 
   useEffect(() => {
@@ -119,6 +129,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
       const localizedCat = t.categories[entry.sourceCategory].toLowerCase();
       return (
         entry.name.toLowerCase().includes(query) ||
+        WORKBOOK_IDENTIFIERS[entry.id]?.toLowerCase().includes(query) ||
         entry.researchProfile?.aliases.some(alias => alias.toLowerCase().includes(query)) ||
         entry.sourceCategory.toLowerCase().includes(query) ||
         localizedCat.includes(query) ||
@@ -427,6 +438,13 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               <p className="text-sm text-slate-200 leading-relaxed">
                 {lang === 'en' ? activeEntry.descriptionEn : activeEntry.descriptionEs}
               </p>
+              {workbookIdentifier && (
+                <p className="text-xs text-slate-400">
+                  {lang === 'en' ? 'Catalog identifier' : 'Identificador en el catálogo'}
+                  {' '}<span className="font-semibold text-slate-200">{workbookIdentifier}</span>
+                </p>
+              )}
+              {workbookNote && <p className="text-sm leading-relaxed text-slate-300">{workbookNote[lang]}</p>}
             </div>
 
             <section className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-4">
@@ -529,6 +547,23 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
             </section>
 
             {/* Research Links */}
+            {fdaCompoundingName && (
+              <section className="space-y-2 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+                <h3 className="text-sm font-bold text-slate-100">
+                  {lang === 'en' ? 'Compounding safety · U.S. FDA' : 'Seguridad de preparados magistrales · FDA de EE. UU.'}
+                </h3>
+                <p className="text-sm leading-relaxed text-slate-300">
+                  {lang === 'en'
+                    ? `The FDA describes possible safety risks or gaps in evidence for ${fdaCompoundingName} in its review of substances proposed for compounding.`
+                    : `La FDA describe posibles riesgos o carencias de datos de seguridad para ${fdaCompoundingName} en su revisión de sustancias propuestas para preparaciones magistrales.`}
+                </p>
+                <a href={FDA_COMPOUNDING_SOURCE} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-200 underline underline-offset-4">
+                  {lang === 'en' ? 'FDA safety review' : 'Revisión de seguridad de la FDA'}
+                  <ExternalLink size={13} className="shrink-0" aria-hidden="true" />
+                </a>
+              </section>
+            )}
             {(additionalLinks.length > 0 || !reviewedResearch || activeEntry.research.unresolvedSourceLinks > 0) && (
             <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-2">

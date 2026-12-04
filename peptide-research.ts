@@ -1,7 +1,7 @@
 type LocalizedText = { es: string; en: string };
 
 export type ReviewedResearch = {
-  level: 'preclinical' | 'human' | 'label' | 'regulatory' | 'retracted';
+  level: 'computational' | 'preclinical' | 'human' | 'label' | 'regulatory' | 'retracted';
   mechanism: LocalizedText;
   findings: LocalizedText;
   source: { name: string; url: string };
@@ -10,6 +10,36 @@ export type ReviewedResearch = {
 
 // Shared profiles are only used when both catalog entries identify the studied compound.
 const profiles: readonly (ReviewedResearch & { ids: readonly number[] })[] = [
+  {
+    ids: [13], level: 'computational',
+    mechanism: { es: 'Se ha modelado la interacción del tripéptido EDG con transportadores de aminoácidos y péptidos.', en: 'Interactions between the EDG tripeptide and amino-acid and peptide transporters have been modeled.' },
+    findings: { es: 'El estudio calculó posibles interacciones con LAT y PEPT. El modelo no mide efectos en las vías respiratorias.', en: 'The study calculated potential interactions with LAT and PEPT. Its model does not measure effects in the airways.' },
+    source: { name: 'Khavinson et al. · Biomolecules', url: 'https://doi.org/10.3390/biom13030552' },
+  },
+  {
+    ids: [16], level: 'preclinical',
+    mechanism: { es: 'Cortagen se investigó por su efecto en el crecimiento de explantes de corteza cerebral. El estudio no identificó una diana molecular.', en: 'Cortagen was investigated for its effects on cerebral cortex explant growth. The study did not identify a molecular target.' },
+    findings: { es: 'En cultivos de tejido de rata se observó mayor crecimiento de explantes corticales. El experimento no evaluó recuperación neurológica en personas.', en: 'Cultured rat tissue showed greater cortical explant growth. The experiment did not assess neurological recovery in people.' },
+    source: { name: 'Khavinson et al. · Tissue-specific effects of peptides', url: 'https://pubmed.ncbi.nlm.nih.gov/11713572/' },
+  },
+  {
+    ids: [17], level: 'preclinical',
+    mechanism: { es: 'El tripéptido EDP se investigó por sus efectos en tejidos y células del sistema inmunitario.', en: 'The EDP tripeptide was investigated for effects on immune-system tissues and cells.' },
+    findings: { es: 'Una patente describe ensayos con tejido de timo de rata y cultivos de células tímicas. Estos experimentos no establecen un beneficio clínico.', en: 'A patent describes experiments with rat thymus tissue and thymic cell cultures. These experiments do not establish clinical benefit.' },
+    source: { name: 'Patente / Patent · US8057810B2', url: 'https://patents.google.com/patent/US8057810B2/en' },
+  },
+  {
+    ids: [43], level: 'computational',
+    mechanism: { es: 'El estudio modeló posibles interacciones del tripéptido EDL con transportadores celulares.', en: 'The study modeled potential interactions between the EDL tripeptide and cellular transporters.' },
+    findings: { es: 'Los cálculos evaluaron posibles modos de unión. No midieron efectos sobre el hígado ni el riñón.', en: 'The calculations evaluated potential binding modes. They did not measure effects on the liver or kidney.' },
+    source: { name: 'Khavinson et al. · Biomolecules', url: 'https://doi.org/10.3390/biom13030552' },
+  },
+  {
+    ids: [64], level: 'computational',
+    mechanism: { es: 'Se estudió por simulación la posible interacción del tetrapéptido KEDG con transportadores celulares.', en: 'Simulations examined potential interactions between the KEDG tetrapeptide and cellular transporters.' },
+    findings: { es: 'El trabajo estimó posiciones y energías de unión. No evaluó producción de testosterona ni función testicular en personas.', en: 'The work estimated binding positions and energies. It did not evaluate testosterone production or testicular function in people.' },
+    source: { name: 'Khavinson et al. · Biomolecules', url: 'https://doi.org/10.3390/biom13030552' },
+  },
   {
     ids: [9], level: 'preclinical',
     mechanism: { es: 'El tetrapéptido AEDR se ha investigado en modelos de lesión cardíaca. La diana clínica y el mecanismo en personas siguen sin establecerse.', en: 'The AEDR tetrapeptide has been investigated in models of cardiac injury. Its clinical target and mechanism in people remain unestablished.' },
@@ -378,3 +408,50 @@ const profiles: readonly (ReviewedResearch & { ids: readonly number[] })[] = [
 export const REVIEWED_RESEARCH: ReadonlyMap<number, ReviewedResearch> = new Map(
   profiles.flatMap(({ ids, ...profile }) => ids.map(id => [id, profile] as const)),
 );
+
+// Identifiers and blend composition reported in the supplied PeptideosHealth workbook.
+export const WORKBOOK_IDENTIFIERS: Partial<Record<number, string>> = {
+  13: 'EDG', 16: 'AEDP', 17: 'EDP', 43: 'EDL', 64: 'KEDG',
+};
+
+export const WORKBOOK_NOTES: Partial<Record<number, LocalizedText>> = {
+  2: {
+    es: 'El catálogo describe Adamax como un derivado de Semax modificado con adamantano. La identidad de la formulación y sus efectos requieren respaldo específico.',
+    en: 'The catalog describes Adamax as an adamantane-modified Semax derivative. The formulation identity and its effects still require specific supporting evidence.',
+  },
+  33: {
+    es: 'El catálogo describe KLOW como una mezcla de GHK-Cu, TB-500, BPC-157 y KPV. La evidencia individual de esos ingredientes no establece la seguridad ni la eficacia de la mezcla.',
+    en: 'The catalog describes KLOW as a blend of GHK-Cu, TB-500, BPC-157, and KPV. Evidence about the individual ingredients does not establish safety or efficacy of the blend.',
+  },
+  49: {
+    es: 'El catálogo asocia este biorregulador con la investigación prostática. Falta confirmar que los estudios disponibles correspondan al compuesto y al producto de esta ficha.',
+    en: 'The catalog associates this bioregulator with prostate research. Available studies still need to be matched to the compound and product in this entry.',
+  },
+  60: {
+    es: 'El catálogo identifica esta ficha por el tramo 176–191 de la hormona de crecimiento humana. La equivalencia con el fragmento modificado AOD-9604 requiere confirmación antes de aplicar estudios de esa otra formulación.',
+    en: 'The catalog identifies this entry by residues 176–191 of human growth hormone. Equivalence with the modified fragment AOD-9604 requires confirmation before applying studies of that other formulation.',
+  },
+};
+
+export const FDA_COMPOUNDING_SOURCE = 'https://www.fda.gov/drugs/human-drug-compounding/certain-bulk-drug-substances-use-compounding-may-present-significant-safety-risks';
+export const FDA_COMPOUNDING_NAMES: Partial<Record<number, string>> = {
+  4: 'AOD-9604',
+  6: 'BPC-157',
+  7: 'BPC-157',
+  14: 'CJC-1295',
+  15: 'CJC-1295',
+  19: 'Emideltide (DSIP)',
+  20: 'Epitalon',
+  22: 'GHK-Cu',
+  23: 'GHRP-2',
+  24: 'GHRP-6',
+  31: 'Ipamorelin acetate',
+  34: 'KPV',
+  37: 'Cathelicidin LL-37',
+  39: 'Melanotan II',
+  41: 'MOTS-C',
+  53: 'Selank acetate',
+  56: 'Semax',
+  62: 'Thymosin beta-4 fragment (TB-500)',
+  69: 'Ipamorelin acetate',
+};
