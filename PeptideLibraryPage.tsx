@@ -502,12 +502,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
-              <a href={activeEntry.sourceUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold text-indigo-200 hover:bg-slate-800">
-                {t.sourcePageLink}
-                <ExternalLink size={13} aria-hidden="true" />
-              </a>
+            <div className="flex justify-end border-t border-slate-800 pt-2">
               <button
                 type="button"
                 onClick={() => setActiveEntry(null)}

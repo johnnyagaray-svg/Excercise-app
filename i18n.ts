@@ -3458,7 +3458,6 @@ export const PEPTIDES_TEXT = {
       `${count} additional unresolved or generic search ${count === 1 ? 'link' : 'links'} noted in source.`,
     noResearchLinksDetail: 'No direct publication URLs were listed for this entry in the source catalog.',
     sourceLibraryLink: 'Browse Peptideos Health',
-    sourcePageLink: 'View original entry on Peptideos Health',
     categories: {
       Adelgazamiento: 'Weight Management',
       'Anti-aging': 'Anti-Aging',
@@ -3514,7 +3513,6 @@ export const PEPTIDES_TEXT = {
       `${count} ${count === 1 ? 'enlace adicional sin resolver o genérico reportado' : 'enlaces adicionales sin resolver o genéricos reportados'} en la fuente.`,
     noResearchLinksDetail: 'No se listaron enlaces directos a publicaciones para esta ficha en el catálogo fuente.',
     sourceLibraryLink: 'Explorar Peptideos Health',
-    sourcePageLink: 'Ver ficha original en Peptideos Health',
     categories: {
       Adelgazamiento: 'Adelgazamiento',
       'Anti-aging': 'Anti-aging',
