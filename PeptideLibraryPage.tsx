@@ -10,6 +10,7 @@ import {
   X
 } from 'lucide-react';
 import { PEPTIDES_TEXT, type Lang } from './i18n';
+import { REVIEWED_RESEARCH } from './peptide-research';
 import {
   PEPTIDE_CATALOG_META,
   PEPTIDE_CATEGORIES,
@@ -21,6 +22,20 @@ import {
 type PeptideLibraryPageProps = {
   lang: Lang;
 };
+
+const RESEARCH_LEVELS = {
+  preclinical: { es: 'Evidencia preclínica', en: 'Preclinical evidence' },
+  human: { es: 'Estudio en personas', en: 'Human study' },
+  label: { es: 'Prospecto de referencia', en: 'Reference prescribing information' },
+  regulatory: { es: 'Revisión regulatoria', en: 'Regulatory review' },
+  retracted: { es: 'Estudio retirado', en: 'Retracted study' },
+};
+
+function researchLinkCount(entry: PeptideEntry): number {
+  const source = REVIEWED_RESEARCH.get(entry.id)?.source;
+  const links = entry.research.sourceListedLinks;
+  return links.length + (source && !links.includes(source.url) ? 1 : 0);
+}
 
 function formatResearchLinkLabel(url: string): string {
   try {
@@ -58,6 +73,8 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
   const [onlyNew, setOnlyNew] = useState(false);
   const [onlyWithStudies, setOnlyWithStudies] = useState(false);
   const [activeEntry, setActiveEntry] = useState<PeptideEntry | null>(null);
+  const reviewedResearch = activeEntry ? REVIEWED_RESEARCH.get(activeEntry.id) : undefined;
+  const additionalLinks = activeEntry?.research.sourceListedLinks.filter(url => url !== reviewedResearch?.source.url) ?? [];
 
   useEffect(() => {
     if (!activeEntry) return;
@@ -82,7 +99,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
     let withResearchCount = 0;
     for (const entry of PEPTIDE_LIBRARY) {
       if (entry.sourceNewBadge) newCount += 1;
-      if (entry.research.sourceListedLinks.length > 0) withResearchCount += 1;
+      if (researchLinkCount(entry) > 0) withResearchCount += 1;
     }
     return {
       total: PEPTIDE_LIBRARY.length,
@@ -97,7 +114,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
     return PEPTIDE_LIBRARY.filter(entry => {
       if (selectedCategory !== 'all' && entry.sourceCategory !== selectedCategory) return false;
       if (onlyNew && !entry.sourceNewBadge) return false;
-      if (onlyWithStudies && entry.research.sourceListedLinks.length === 0) return false;
+      if (onlyWithStudies && researchLinkCount(entry) === 0) return false;
       if (!query) return true;
       const localizedCat = t.categories[entry.sourceCategory].toLowerCase();
       return (
@@ -285,7 +302,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredEntries.map(entry => {
-            const linksCount = entry.research.sourceListedLinks.length;
+            const linksCount = researchLinkCount(entry);
             return (
               <article
                 key={entry.id}
@@ -412,16 +429,18 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               </p>
             </div>
 
-            {activeEntry.researchProfile && (
-              <section className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold text-slate-100">
-                    {lang === 'en' ? 'Research profile' : 'Ficha de investigación'}
-                  </h3>
+            <section className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-slate-100">
+                  {lang === 'en' ? 'Research profile' : 'Ficha de investigación'}
+                </h3>
+                {(reviewedResearch || activeEntry.researchProfile) && (
                   <span className="rounded-full border border-indigo-400/30 px-2.5 py-1 text-xs font-semibold text-indigo-200">
-                    {lang === 'en' ? 'Preclinical evidence' : 'Evidencia preclínica'}
+                    {RESEARCH_LEVELS[reviewedResearch?.level ?? 'preclinical'][lang]}
                   </span>
-                </div>
+                )}
+              </div>
+              {activeEntry.researchProfile && (
                 <dl className="grid gap-3 text-sm text-slate-200 sm:grid-cols-2">
                   <div>
                     <dt className="text-xs font-bold text-slate-400">{lang === 'en' ? 'Classification' : 'Clasificación'}</dt>
@@ -432,17 +451,40 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
                     <dd className="mt-1 break-words">{activeEntry.researchProfile.aliases.join(' · ')}</dd>
                   </div>
                 </dl>
-                <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-indigo-200">{lang === 'en' ? 'Mechanism' : 'Mecanismo'}</h4>
-                  <p className="text-sm leading-relaxed text-slate-200">{activeEntry.researchProfile.evidence[lang].mechanism}</p>
-                </div>
-                <div className="space-y-1">
-                  <h4 className="text-xs font-bold text-indigo-200">{lang === 'en' ? 'Study findings' : 'Hallazgos del estudio'}</h4>
-                  <p className="text-sm leading-relaxed text-slate-200">{activeEntry.researchProfile.evidence[lang].findings}</p>
-                  <p className="text-xs leading-relaxed text-slate-400">{activeEntry.researchProfile.evidence[lang].limitations}</p>
-                </div>
-              </section>
-            )}
+              )}
+              {reviewedResearch || activeEntry.researchProfile ? (
+                <>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-indigo-200">{lang === 'en' ? 'Mechanism' : 'Mecanismo'}</h4>
+                    <p className="text-sm leading-relaxed text-slate-200">
+                      {reviewedResearch?.mechanism[lang] ?? activeEntry.researchProfile?.evidence[lang].mechanism}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-bold text-indigo-200">{lang === 'en' ? 'What the source reports' : 'Qué documenta la fuente'}</h4>
+                    <p className="text-sm leading-relaxed text-slate-200">
+                      {reviewedResearch?.findings[lang] ?? activeEntry.researchProfile?.evidence[lang].findings}
+                    </p>
+                    {activeEntry.researchProfile && (
+                      <p className="text-xs leading-relaxed text-slate-400">{activeEntry.researchProfile.evidence[lang].limitations}</p>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm leading-relaxed text-slate-400">
+                  {lang === 'en'
+                    ? 'An in-depth mechanism and study summary is pending source review for this entry.'
+                    : 'El mecanismo detallado y el resumen de estudios de esta ficha están pendientes de verificación.'}
+                </p>
+              )}
+              {reviewedResearch && (
+                <a href={reviewedResearch.source.url} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-indigo-200 underline underline-offset-4">
+                  {reviewedResearch.source.name}
+                  <ExternalLink size={13} className="shrink-0" aria-hidden="true" />
+                </a>
+              )}
+            </section>
 
             {/* Presentations */}
             <div className="space-y-2">
@@ -466,7 +508,28 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               </div>
             </div>
 
+            <section className="space-y-1 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+              <h3 className="text-sm font-bold text-slate-100">
+                {lang === 'en' ? 'Dosing, protocols and reconstitution' : 'Dosis, protocolos y reconstitución'}
+              </h3>
+              <p className="text-sm leading-relaxed text-slate-400">
+                {lang === 'en'
+                  ? 'This catalog entry has no verified prescribing instructions for a specific product and formulation. Research findings and vial strengths do not establish a dose or preparation method.'
+                  : 'Esta ficha no cuenta con instrucciones de prescripción verificadas para un producto y una formulación concretos. Los resultados de investigación y el contenido nominal del vial no determinan la dosis ni cómo prepararlo.'}
+              </p>
+              {reviewedResearch?.productLabel && (
+                <p className="text-xs leading-relaxed text-slate-400">
+                  {lang === 'en' ? 'U.S. prescribing information for the named product: ' : 'Prospecto estadounidense del producto identificado: '}
+                  <a href={reviewedResearch.productLabel.url} target="_blank" rel="noopener noreferrer"
+                    className="text-indigo-200 underline underline-offset-4">
+                    {reviewedResearch.productLabel.name}
+                  </a>
+                </p>
+              )}
+            </section>
+
             {/* Research Links */}
+            {(additionalLinks.length > 0 || !reviewedResearch || activeEntry.research.unresolvedSourceLinks > 0) && (
             <div className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-indigo-300 flex items-center gap-2">
                 <BookOpen size={15} />
@@ -474,9 +537,9 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               </div>
               <p className="text-[11px] text-slate-400 leading-relaxed">{t.researchDisclaimer}</p>
 
-              {activeEntry.research.sourceListedLinks.length > 0 ? (
+              {additionalLinks.length > 0 ? (
                 <ul className="space-y-2">
-                  {activeEntry.research.sourceListedLinks.map(url => (
+                  {additionalLinks.map(url => (
                     <li key={url}>
                       <a
                         href={url}
@@ -490,7 +553,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
                     </li>
                   ))}
                 </ul>
-              ) : (
+              ) : !reviewedResearch && (
                 <p className="text-xs italic text-slate-500">{t.noResearchLinksDetail}</p>
               )}
 
@@ -500,6 +563,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
                 </p>
               )}
             </div>
+            )}
 
             {/* Modal Footer */}
             <div className="flex justify-end border-t border-slate-800 pt-2">
