@@ -3,6 +3,7 @@
 @source "./DashboardPage.tsx";
 @source "./AuthScreen.tsx";
 @source "./AdminPanel.tsx";
+@source "./PeptideProtocolEditor.tsx";
 @source "./PeptideLibraryPage.tsx";
 @source "./PeptideToolsPage.tsx";
 

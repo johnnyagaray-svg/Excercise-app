@@ -1,6 +1,14 @@
 import type { ExerciseCategory, MealId, MealTag, RewardLevelKey } from './plan-data.js';
 import type { BiologicalSex, Measurements, ProteinGoal } from './progress.js';
 
+export const MAX_PEPTIDE_PROTOCOL_LENGTH = 12_000;
+
+export type PeptideProtocol = {
+  es: string;
+  en: string;
+  revision: number;
+};
+
 export const CUSTOM_MEAL_SELECTION_PREFIX = 'custom:';
 export const CUSTOM_MEAL_REF_RE = /^custom:[a-zA-Z0-9_-]{4,64}$/;
 

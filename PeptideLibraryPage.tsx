@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { PeptideProtocol } from './catalog';
 import {
   BookOpen,
   ExternalLink,
@@ -80,11 +81,32 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
   const [onlyNew, setOnlyNew] = useState(false);
   const [onlyWithStudies, setOnlyWithStudies] = useState(false);
   const [activeEntry, setActiveEntry] = useState<PeptideEntry | null>(null);
+  const [protocolResult, setProtocolResult] = useState<{ id: number; text: PeptideProtocol | null } | null>(null);
+  const activeId = activeEntry?.id;
+  const activeProtocol = protocolResult?.id === activeId ? protocolResult?.text : undefined;
+  const protocolLanguage = activeProtocol?.[lang] ? lang : lang === 'es' ? 'en' : 'es';
+  const protocolText = activeProtocol?.[protocolLanguage];
   const reviewedResearch = activeEntry ? REVIEWED_RESEARCH.get(activeEntry.id) : undefined;
   const workbookIdentifier = activeEntry ? WORKBOOK_IDENTIFIERS[activeEntry.id] : undefined;
   const workbookNote = activeEntry ? WORKBOOK_NOTES[activeEntry.id] : undefined;
   const fdaCompoundingName = activeEntry ? FDA_COMPOUNDING_NAMES[activeEntry.id] : undefined;
   const additionalLinks = activeEntry?.research.sourceListedLinks.filter(url => url !== reviewedResearch?.source.url) ?? [];
+
+  useEffect(() => {
+    if (!activeId) return;
+    const controller = new AbortController();
+    setProtocolResult(null);
+    fetch(`/api/peptide-protocols/${activeId}`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Failed to load protocol');
+        const text = await response.json() as PeptideProtocol;
+        if (!controller.signal.aborted) setProtocolResult({ id: activeId, text });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setProtocolResult({ id: activeId, text: null });
+      });
+    return () => controller.abort();
+  }, [activeId]);
 
   useEffect(() => {
     if (!activeEntry) return;
@@ -526,15 +548,23 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               </div>
             </div>
 
-            <section className="space-y-1 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
-              <h3 className="text-sm font-bold text-slate-100">
-                {lang === 'en' ? 'Dosing, protocols and reconstitution' : 'Dosis, protocolos y reconstitución'}
-              </h3>
-              <p className="text-sm leading-relaxed text-slate-400">
-                {lang === 'en'
-                  ? 'This catalog entry has no verified prescribing instructions for a specific product and formulation. Research findings and vial strengths do not establish a dose or preparation method.'
-                  : 'Esta ficha no cuenta con instrucciones de prescripción verificadas para un producto y una formulación concretos. Los resultados de investigación y el contenido nominal del vial no determinan la dosis ni cómo prepararlo.'}
-              </p>
+            <details className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
+              <summary className="cursor-pointer text-sm font-bold text-slate-100">
+                {lang === 'en' ? 'Protocols' : 'Protocolos'}
+              </summary>
+              {protocolText ? (
+                <p lang={protocolLanguage} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+                  {protocolText}
+                </p>
+              ) : (
+                <p role="status" className="text-sm text-slate-400">
+                  {activeProtocol === undefined
+                    ? (lang === 'en' ? 'Loading protocol…' : 'Cargando protocolo…')
+                    : activeProtocol === null
+                      ? (lang === 'en' ? 'The protocol could not be loaded.' : 'No se pudo cargar el protocolo.')
+                      : (lang === 'en' ? 'No protocol published.' : 'Sin protocolo publicado.')}
+                </p>
+              )}
               {reviewedResearch?.productLabel && (
                 <p className="text-xs leading-relaxed text-slate-400">
                   {lang === 'en' ? 'U.S. prescribing information for the named product: ' : 'Prospecto estadounidense del producto identificado: '}
@@ -544,7 +574,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
                   </a>
                 </p>
               )}
-            </section>
+            </details>
 
             {/* Research Links */}
             {fdaCompoundingName && (

@@ -276,7 +276,8 @@ async function run(): Promise<void> {
       '005_internal_db_reports.sql',
       '006_activity_and_rewards.sql',
       '007_profile_sex.sql',
-      '008_measurement_logs.sql'
+      '008_measurement_logs.sql',
+      '009_peptide_protocols.sql'
     ]);
     const secondMigrations = await runMigrations(pool);
     assert.deepEqual(secondMigrations, []);
@@ -1375,13 +1376,14 @@ async function run(): Promise<void> {
       '/api/admin/exercises',
       '/api/admin/meals'
     ];
-    const adminMutationRoutes: Array<{ method: 'POST' | 'PATCH' | 'DELETE'; path: string; body?: unknown }> = [
+    const adminMutationRoutes: Array<{ method: 'POST' | 'PATCH' | 'DELETE' | 'PUT'; path: string; body?: unknown }> = [
       { method: 'POST', path: '/api/admin/exercises', body: {} },
       { method: 'PATCH', path: '/api/admin/exercises/missing', body: {} },
       { method: 'DELETE', path: '/api/admin/exercises/missing' },
       { method: 'POST', path: '/api/admin/meals', body: {} },
       { method: 'PATCH', path: '/api/admin/meals/missing', body: {} },
-      { method: 'DELETE', path: '/api/admin/meals/missing' }
+      { method: 'DELETE', path: '/api/admin/meals/missing' },
+      { method: 'PUT', path: '/api/admin/peptide-protocols/1', body: { es: '', en: '', revision: 0 } }
     ];
 
     const anonCatalog = await anon.json('/api/catalog');
@@ -1431,6 +1433,32 @@ async function run(): Promise<void> {
     const aliceMe = await userAClient.json('/api/admin/me');
     assert.equal(aliceMe.status, 200);
     assert.deepEqual(aliceMe.data, { isAdmin: true });
+
+    const protocolPath = '/api/peptide-protocols/1';
+    const adminProtocolPath = '/api/admin/peptide-protocols/1';
+    const blankProtocol = { es: '', en: '', revision: 0 };
+    assert.equal((await anon.json(protocolPath)).status, 401);
+    assert.deepEqual((await userBClient.json(protocolPath)).data, blankProtocol);
+    assert.equal((await userAClient.json('/api/admin/peptide-protocols/9999', {
+      method: 'PUT', body: blankProtocol
+    })).status, 404);
+    assert.equal((await userAClient.json(adminProtocolPath, {
+      method: 'PUT', body: { ...blankProtocol, es: 9 }
+    })).status, 400);
+    const protocolContent = { es: 'Texto de prueba\nSegunda línea', en: 'Sample text', revision: 0 };
+    const protocolSave = await userAClient.json(adminProtocolPath, { method: 'PUT', body: protocolContent });
+    assert.equal(protocolSave.status, 200);
+    assert.deepEqual(protocolSave.data, { ...protocolContent, revision: 1 });
+    assert.deepEqual((await userBClient.json(protocolPath)).data, protocolSave.data);
+    assert.deepEqual((await userBClient.json('/api/peptide-protocols/2')).data, blankProtocol);
+    assert.equal((await userAClient.json(adminProtocolPath, {
+      method: 'PUT', body: { ...protocolContent, es: 'Texto desactualizado' }
+    })).status, 409);
+    const protocolClear = await userAClient.json(adminProtocolPath, {
+      method: 'PUT', body: { ...blankProtocol, revision: 1 }
+    });
+    assert.equal(protocolClear.status, 200);
+    assert.deepEqual((await userBClient.json(protocolPath)).data, { ...blankProtocol, revision: 2 });
 
     const adminUsersRes = await userAClient.json('/api/admin/users');
     assert.equal(adminUsersRes.status, 200);

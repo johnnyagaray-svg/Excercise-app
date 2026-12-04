@@ -63,9 +63,10 @@ import {
   localizeMealTag
 } from './i18n';
 import type { Lang } from './i18n';
+import { PeptideProtocolEditor } from './PeptideProtocolEditor';
 import { REWARD_BADGE_META, type ExerciseCategory, type MealId, type MealTag } from './plan-data';
 
-type AdminSubTab = 'users' | 'exercises' | 'meals';
+type AdminSubTab = 'users' | 'exercises' | 'meals' | 'protocols';
 
 type ExerciseFormState = {
   category: ExerciseCategory;
@@ -268,6 +269,7 @@ export function AdminPanel({ lang, onCatalogChanged, onSessionExpired }: AdminPa
 
   const onSessionExpiredRef = useRef(onSessionExpired);
   onSessionExpiredRef.current = onSessionExpired;
+  const handleProtocolSessionExpired = useCallback(() => onSessionExpiredRef.current(), []);
 
   const loadAllAdminData = useCallback(async (options?: { silent?: boolean; signal?: AbortSignal }) => {
     const isSilent = options?.silent ?? false;
@@ -878,13 +880,14 @@ export function AdminPanel({ lang, onCatalogChanged, onSessionExpired }: AdminPa
         <div
           role="group"
           aria-label={t.subTabsAria}
-          className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-2 rounded-2xl border border-slate-800 bg-slate-950/90 p-1.5"
+          className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 rounded-2xl border border-slate-800 bg-slate-950/90 p-1.5"
         >
           {(
             [
               { id: 'users', icon: <Database size={16} />, label: t.subTabs.users },
               { id: 'exercises', icon: <Dumbbell size={16} />, label: t.subTabs.exercises },
-              { id: 'meals', icon: <Utensils size={16} />, label: t.subTabs.meals }
+              { id: 'meals', icon: <Utensils size={16} />, label: t.subTabs.meals },
+              { id: 'protocols', icon: <BookOpen size={16} />, label: lang === 'es' ? 'Protocolos' : 'Protocols' }
             ] as const
           ).map(item => (
             <button
@@ -904,6 +907,8 @@ export function AdminPanel({ lang, onCatalogChanged, onSessionExpired }: AdminPa
           ))}
         </div>
       </section>
+
+      {subTab === 'protocols' && <PeptideProtocolEditor lang={lang} onSessionExpired={handleProtocolSessionExpired} />}
 
       {/* =========================================================
           SUB-TAB 1: INTERNAL DATABASE, EXCEL REPORTS & USERS

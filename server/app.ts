@@ -9,13 +9,16 @@ import express, {
 } from 'express';
 import type { Pool } from 'pg';
 import {
+  MAX_PEPTIDE_PROTOCOL_LENGTH,
   isValidAdminReportType,
   validateCustomExerciseInput,
   validateCustomExercisePatch,
   validateCustomMealInput,
   validateCustomMealPatch
 } from '../catalog.js';
+import type { PeptideProtocol } from '../catalog.js';
 import { normalizeLang } from '../i18n.js';
+import { PEPTIDE_LIBRARY } from '../peptides-data.js';
 import { isSavedProgress } from '../progress.js';
 import {
   getUserActivitySummary,
@@ -63,6 +66,7 @@ const DEFAULT_ENABLED_SOCIAL_PROVIDERS: EnabledSocialProviders = {
 };
 
 const jsonBodyParser = express.json({ limit: '256kb' });
+const peptideIds = new Set(PEPTIDE_LIBRARY.map(entry => String(entry.id)));
 
 function parseJsonBody(req: Request, res: Response): Promise<boolean> {
   return new Promise(resolve => {
@@ -260,6 +264,56 @@ export function createApp({
       listCustomMeals(pool, { activeOnly: true })
     ]);
     res.status(200).json({ exercises, meals });
+  });
+
+  app.get('/api/peptide-protocols/:id', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!(await requireSession(req, res))) return;
+    if (!peptideIds.has(req.params.id)) {
+      res.status(404).json({ error: 'Peptide not found' });
+      return;
+    }
+    const result = await pool.query<PeptideProtocol>(
+      'SELECT text_es AS es, text_en AS en, revision FROM peptide_protocols WHERE peptide_id = $1',
+      [req.params.id]
+    );
+    res.json(result.rows[0] ?? { es: '', en: '', revision: 0 });
+  });
+
+  app.put('/api/admin/peptide-protocols/:id', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!(await requireAdminSession(req, res))) return;
+    if (!(await parseJsonMutation(req, res))) return;
+    if (!peptideIds.has(req.params.id)) {
+      res.status(404).json({ error: 'Peptide not found' });
+      return;
+    }
+
+    const { es, en, revision } = (req.body ?? {}) as Partial<PeptideProtocol>;
+    const validText = (value: unknown): value is string =>
+      typeof value === 'string' && value.length <= MAX_PEPTIDE_PROTOCOL_LENGTH && !value.includes('\0');
+    if (!validText(es) || !validText(en) || typeof revision !== 'number' ||
+      !Number.isInteger(revision) || revision < 0 || revision >= 2_147_483_647) {
+      res.status(400).json({ error: 'Invalid protocol text or revision' });
+      return;
+    }
+
+    const result = await pool.query<PeptideProtocol>(
+      `INSERT INTO peptide_protocols (peptide_id, text_es, text_en, revision)
+       SELECT $1::integer, $2, $3, 1
+       WHERE $4::integer = 0 OR EXISTS (SELECT 1 FROM peptide_protocols WHERE peptide_id = $1)
+       ON CONFLICT (peptide_id) DO UPDATE
+       SET text_es = EXCLUDED.text_es, text_en = EXCLUDED.text_en,
+           revision = peptide_protocols.revision + 1, updated_at = NOW()
+       WHERE peptide_protocols.revision = $4
+       RETURNING text_es AS es, text_en AS en, revision`,
+      [req.params.id, es.trim(), en.trim(), revision]
+    );
+    if (!result.rows[0]) {
+      res.status(409).json({ error: 'Protocol has changed' });
+      return;
+    }
+    res.json(result.rows[0]);
   });
 
   app.get('/api/admin/me', async (req, res) => {
