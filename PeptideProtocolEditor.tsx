@@ -6,6 +6,8 @@ import {
   type PeptideProtocol
 } from './catalog';
 import type { Lang } from './i18n';
+import { PeptideProtocolDetails } from './PeptideProtocolDetails';
+import { REVIEWED_RESEARCH } from './peptide-research';
 import { PEPTIDE_LIBRARY } from './peptides-data';
 
 export function PeptideProtocolEditor({ lang, onSessionExpired }: {
@@ -20,6 +22,8 @@ export function PeptideProtocolEditor({ lang, onSessionExpired }: {
   const [saving, setSaving] = useState(false);
   const [reload, setReload] = useState(0);
   const [status, setStatus] = useState<'saved' | 'loadError' | 'saveError' | 'conflict' | null>(null);
+  const [previewLang, setPreviewLang] = useState<Lang | null>(null);
+  const selectedEntry = PEPTIDE_LIBRARY.find(entry => entry.id === id);
   const dirty = !!protocol && !!saved && (
     protocol.es !== saved.es || protocol.en !== saved.en ||
     PEPTIDE_PROTOCOL_SECTIONS.some(key =>
@@ -159,6 +163,36 @@ export function PeptideProtocolEditor({ lang, onSessionExpired }: {
               </div>
             </fieldset>
           ))}
+          <details className="space-y-3 rounded-2xl border border-slate-800 p-4">
+            <summary className="cursor-pointer text-sm font-bold text-indigo-200">
+              {es ? 'Vista previa en ficha' : 'Preview in entry'}
+            </summary>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="break-words text-sm font-bold text-white">{selectedEntry?.name}</h3>
+                <p className="text-xs text-slate-400">
+                  {es ? 'Se actualiza mientras escribes.' : 'Updates as you type.'}
+                </p>
+              </div>
+              <label className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-300">
+                {es ? 'Idioma de vista previa' : 'Preview language'}
+                <select
+                  value={previewLang ?? lang}
+                  onChange={event => setPreviewLang(event.target.value === 'es' ? 'es' : 'en')}
+                  className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-white"
+                >
+                  <option value="es">Español</option>
+                  <option value="en">English</option>
+                </select>
+              </label>
+            </div>
+            <PeptideProtocolDetails
+              lang={previewLang ?? lang}
+              protocol={protocol}
+              productLabel={REVIEWED_RESEARCH.get(id)?.productLabel}
+              initiallyOpen
+            />
+          </details>
           <button type="submit" disabled={!dirty || saving || status === 'conflict'}
             className="rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             {saving ? (es ? 'Publicando…' : 'Publishing…') : (es ? 'Publicar en ficha' : 'Publish to entry')}

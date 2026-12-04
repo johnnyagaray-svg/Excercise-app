@@ -27,6 +27,7 @@ const sourceFiles = [
   'DashboardPage.tsx',
   'PeptideLibraryPage.tsx',
   'PeptideProtocolEditor.tsx',
+  'PeptideProtocolDetails.tsx',
   'PeptideToolsPage.tsx',
   'AdminPanel.tsx',
   'AuthScreen.tsx',

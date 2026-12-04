@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { PEPTIDE_PROTOCOL_LABELS, PEPTIDE_PROTOCOL_SECTIONS, type PeptideProtocol } from './catalog';
+import type { PeptideProtocol } from './catalog';
+import { PeptideProtocolDetails } from './PeptideProtocolDetails';
 import {
   BookOpen,
   ExternalLink,
@@ -83,8 +84,6 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
   const [protocolResult, setProtocolResult] = useState<{ id: number; text: PeptideProtocol | null } | null>(null);
   const activeId = activeEntry?.id;
   const activeProtocol = protocolResult?.id === activeId ? protocolResult?.text : undefined;
-  const protocolLanguage = activeProtocol?.[lang] ? lang : lang === 'es' ? 'en' : 'es';
-  const protocolText = activeProtocol?.[protocolLanguage];
   const reviewedResearch = activeEntry ? REVIEWED_RESEARCH.get(activeEntry.id) : undefined;
   const workbookIdentifier = activeEntry ? WORKBOOK_IDENTIFIERS[activeEntry.id] : undefined;
   const workbookNote = activeEntry ? WORKBOOK_NOTES[activeEntry.id] : undefined;
@@ -540,54 +539,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               </div>
             </div>
 
-            <details className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/70 p-4">
-              <summary className="cursor-pointer text-sm font-bold text-slate-100">
-                {lang === 'en' ? 'Protocols' : 'Protocolos'}
-              </summary>
-              {activeProtocol ? (
-                <div className="grid gap-3">
-                  {PEPTIDE_PROTOCOL_SECTIONS.map(key => {
-                    const section = activeProtocol.sections[key];
-                    const language = section[lang] ? lang : lang === 'es' ? 'en' : 'es';
-                    return (
-                      <section key={key} className="space-y-1 rounded-xl border border-slate-800 p-3">
-                        <h4 className="text-xs font-bold text-slate-200">{PEPTIDE_PROTOCOL_LABELS[key][lang]}</h4>
-                        {section[language] ? (
-                          <p lang={language} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
-                            {section[language]}
-                          </p>
-                        ) : (
-                          <p className="text-sm text-slate-400">{lang === 'es' ? 'Sin contenido publicado' : 'No published content'}</p>
-                        )}
-                      </section>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p role="status" className="text-sm text-slate-400">
-                  {activeProtocol === null
-                    ? (lang === 'en' ? 'The protocol could not be loaded.' : 'No se pudo cargar el protocolo.')
-                    : (lang === 'en' ? 'Loading protocol…' : 'Cargando protocolo…')}
-                </p>
-              )}
-              {protocolText ? (
-                <section className="space-y-1 rounded-xl border border-slate-800 p-3">
-                  <h4 className="text-xs font-bold text-slate-200">{lang === 'es' ? 'Protocolo anterior' : 'Previous protocol'}</h4>
-                  <p lang={protocolLanguage} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
-                    {protocolText}
-                  </p>
-                </section>
-              ) : null}
-              {reviewedResearch?.productLabel && (
-                <p className="text-xs leading-relaxed text-slate-400">
-                  {lang === 'en' ? 'U.S. prescribing information for the named product: ' : 'Prospecto estadounidense del producto identificado: '}
-                  <a href={reviewedResearch.productLabel.url} target="_blank" rel="noopener noreferrer"
-                    className="text-indigo-200 underline underline-offset-4">
-                    {reviewedResearch.productLabel.name}
-                  </a>
-                </p>
-              )}
-            </details>
+            <PeptideProtocolDetails lang={lang} protocol={activeProtocol} productLabel={reviewedResearch?.productLabel} />
 
             {/* Research Links */}
             {fdaCompoundingName && (

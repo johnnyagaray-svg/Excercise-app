@@ -4,6 +4,7 @@
 @source "./AuthScreen.tsx";
 @source "./AdminPanel.tsx";
 @source "./PeptideProtocolEditor.tsx";
+@source "./PeptideProtocolDetails.tsx";
 @source "./PeptideLibraryPage.tsx";
 @source "./PeptideToolsPage.tsx";
 
