@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   BookOpen,
   ExternalLink,
   FlaskConical,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import { PEPTIDES_TEXT, type Lang } from './i18n';
 import {
+  PEPTIDE_CATALOG_META,
   PEPTIDE_CATEGORIES,
   PEPTIDE_LIBRARY,
   type PeptideCategory,
@@ -105,6 +105,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
         entry.sourceCategory.toLowerCase().includes(query) ||
         localizedCat.includes(query) ||
         entry.descriptionEs.toLowerCase().includes(query) ||
+        entry.descriptionEn.toLowerCase().includes(query) ||
         entry.packageLabels.some(label => label.toLowerCase().includes(query))
       );
     });
@@ -135,6 +136,11 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{t.subtitle}</p>
           </div>
+          <a href={PEPTIDE_CATALOG_META.sourceUrl} target="_blank" rel="noopener noreferrer"
+            className="inline-flex self-start items-center gap-2 rounded-xl border border-indigo-500/35 bg-slate-950/70 px-3 py-2 text-xs font-semibold text-indigo-200 hover:border-indigo-400/60">
+            {t.sourceLibraryLink}
+            <ExternalLink size={13} aria-hidden="true" />
+          </a>
         </div>
 
         {/* Educational & Clinical Review Disclaimer */}
@@ -307,7 +313,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
                   </div>
 
                   <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    {entry.descriptionEs}
+                    {lang === 'en' ? entry.descriptionEn : entry.descriptionEs}
                   </p>
 
                   {/* Listed Package Labels */}
@@ -400,7 +406,9 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 {t.summaryHeading}
               </div>
-              <p className="text-sm text-slate-200 leading-relaxed">{activeEntry.descriptionEs}</p>
+              <p className="text-sm text-slate-200 leading-relaxed">
+                {lang === 'en' ? activeEntry.descriptionEn : activeEntry.descriptionEs}
+              </p>
             </div>
 
             {/* Presentations */}
@@ -423,46 +431,6 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
                   <span className="text-xs italic text-slate-500">{t.noPresentations}</span>
                 )}
               </div>
-            </div>
-
-            {/* Protocol Metadata (Editorial Review Only) */}
-            <div className="rounded-2xl border border-amber-500/35 bg-amber-950/20 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-300">
-                  <AlertTriangle size={15} />
-                  <span>{t.protocolHeading}</span>
-                </div>
-                <span className="rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
-                  {t.protocolStatusBadge}
-                </span>
-              </div>
-
-              <div className="text-xs text-slate-200">
-                <span className="text-slate-400 font-semibold">{t.protocolLabel}: </span>
-                <strong className="text-white">
-                  {activeEntry.protocol.sourceProtocolSummaryEs}
-                </strong>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold text-slate-400">
-                  {t.protocolSectionsLabel}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {activeEntry.protocol.sectionsEs.map(section => (
-                    <span
-                      key={section}
-                      className="rounded-lg border border-amber-500/25 bg-slate-950/80 px-2.5 py-1 text-[11px] font-semibold text-amber-100"
-                    >
-                      {section}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <p className="text-[11px] text-amber-200/80 leading-relaxed">
-                {t.protocolExcludedNote}
-              </p>
             </div>
 
             {/* Research Links */}
@@ -501,7 +469,12 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
             </div>
 
             {/* Modal Footer */}
-            <div className="flex justify-end pt-2 border-t border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2">
+              <a href={activeEntry.sourceUrl} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl px-2 py-2 text-xs font-semibold text-indigo-200 hover:bg-slate-800">
+                {t.sourcePageLink}
+                <ExternalLink size={13} aria-hidden="true" />
+              </a>
               <button
                 type="button"
                 onClick={() => setActiveEntry(null)}

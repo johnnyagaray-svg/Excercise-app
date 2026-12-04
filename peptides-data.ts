@@ -1,3 +1,5 @@
+import { PEPTIDE_DESCRIPTIONS_EN } from './peptides-descriptions-en.js';
+
 export const PEPTIDE_CATEGORIES = [
   'Adelgazamiento',
   'Anti-aging',
@@ -41,6 +43,7 @@ export type PeptideEntry = {
   sourceNewBadge: boolean;
   sourceUrl: string;
   descriptionEs: string;
+  descriptionEn: string;
   protocol: PeptideProtocolMeta;
   research: PeptideResearchMeta;
   imageAltText: string;
@@ -181,6 +184,7 @@ export const PEPTIDE_LIBRARY: readonly PeptideEntry[] = RAW_PEPTIDES.map(
       sourceNewBadge,
       sourceUrl,
       descriptionEs,
+      descriptionEn: PEPTIDE_DESCRIPTIONS_EN[id] ?? '',
       protocol: {
         sourceUrl,
         sourceTab: 'Protocolos',

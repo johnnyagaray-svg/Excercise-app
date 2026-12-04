@@ -33,6 +33,7 @@ const sourceFiles = [
   'catalog.ts',
   'peptides-data.ts',
   'peptide-tools-content.ts',
+  'peptides-descriptions-en.ts',
   'peptide-tools-logic.ts',
   'progress.ts',
   'plan-data.ts',

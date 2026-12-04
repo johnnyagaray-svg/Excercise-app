@@ -3449,21 +3449,16 @@ export const PEPTIDES_TEXT = {
     viewDetails: 'View Reference Card',
     closeModalAria: 'Close peptide details',
     closeButton: 'Close',
-    summaryHeading: 'Catalog Summary (Original Spanish)',
+    summaryHeading: 'Catalog Summary',
     presentationsHeading: 'Listed Presentations',
-    protocolHeading: 'Protocol Metadata (Editorial Review)',
-    protocolStatusBadge: 'Requires Clinical Review',
-    protocolLabel: 'Publisher Label',
-    protocolSectionsLabel: 'Catalog Sections (Dosing & Prep Excluded)',
-    protocolExcludedNote:
-      'Dosing instructions and reconstitution/preparation steps are intentionally omitted pending clinical review.',
     researchHeading: 'Listed Research Links',
     researchDisclaimer:
       'Links are preserved as listed by the source catalog. Paper identity, relevance, and conclusions have not been independently verified.',
     unresolvedLinksNote: (count: number) =>
       `${count} additional unresolved or generic search ${count === 1 ? 'link' : 'links'} noted in source.`,
     noResearchLinksDetail: 'No direct publication URLs were listed for this entry in the source catalog.',
-    sourcePageLink: 'Open Source Reference Page',
+    sourceLibraryLink: 'Browse Peptideos Health',
+    sourcePageLink: 'View original entry on Peptideos Health',
     categories: {
       Adelgazamiento: 'Weight Management',
       'Anti-aging': 'Anti-Aging',
@@ -3512,19 +3507,14 @@ export const PEPTIDES_TEXT = {
     closeButton: 'Cerrar',
     summaryHeading: 'Resumen del Catálogo',
     presentationsHeading: 'Presentaciones Listadas',
-    protocolHeading: 'Metadatos de Protocolo (Revisión Editorial)',
-    protocolStatusBadge: 'Requiere Revisión Clínica',
-    protocolLabel: 'Etiqueta de la Fuente',
-    protocolSectionsLabel: 'Secciones del Catálogo (Sin Dosis ni Preparación)',
-    protocolExcludedNote:
-      'Las instrucciones de dosificación y los pasos de reconstitución/preparación se omiten intencionalmente hasta contar con revisión clínica.',
     researchHeading: 'Enlaces de Investigación Listados',
     researchDisclaimer:
       'Los enlaces se conservan tal como aparecen en el catálogo fuente. Su identidad, relevancia y conclusiones no han sido verificadas de forma independiente.',
     unresolvedLinksNote: (count: number) =>
       `${count} ${count === 1 ? 'enlace adicional sin resolver o genérico reportado' : 'enlaces adicionales sin resolver o genéricos reportados'} en la fuente.`,
     noResearchLinksDetail: 'No se listaron enlaces directos a publicaciones para esta ficha en el catálogo fuente.',
-    sourcePageLink: 'Abrir Ficha en la Fuente',
+    sourceLibraryLink: 'Explorar Peptideos Health',
+    sourcePageLink: 'Ver ficha original en Peptideos Health',
     categories: {
       Adelgazamiento: 'Adelgazamiento',
       'Anti-aging': 'Anti-aging',

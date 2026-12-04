@@ -3482,6 +3482,7 @@ async function run(): Promise<void> {
       seenPeptideIds.add(entry.id);
       assert.ok(entry.name.trim().length > 0);
       assert.ok(entry.descriptionEs.trim().length > 0);
+      assert.ok(entry.descriptionEn.trim().length > 0, `Missing English summary for peptide ${entry.id}`);
       assert.equal(entry.protocol.publicationStatus, 'requires_clinical_review');
       assert.ok(PEPTIDE_CATEGORIES.includes(entry.sourceCategory));
       assert.ok(PEPTIDES_TEXT.en.categories[entry.sourceCategory].length > 0);
