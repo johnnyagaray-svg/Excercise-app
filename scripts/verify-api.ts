@@ -19,6 +19,7 @@ import {
   type CustomMeal,
   type UserActivitySummary
 } from '../catalog.js';
+import { EMPTY_PEPTIDE_PROTOCOL_SECTIONS } from '../catalog.js';
 import {
   DASHBOARD_TEXT,
   EXCEL_TEXT,
@@ -277,7 +278,8 @@ async function run(): Promise<void> {
       '006_activity_and_rewards.sql',
       '007_profile_sex.sql',
       '008_measurement_logs.sql',
-      '009_peptide_protocols.sql'
+      '009_peptide_protocols.sql',
+      '010_peptide_protocol_sections.sql'
     ]);
     const secondMigrations = await runMigrations(pool);
     assert.deepEqual(secondMigrations, []);
@@ -1436,7 +1438,7 @@ async function run(): Promise<void> {
 
     const protocolPath = '/api/peptide-protocols/1';
     const adminProtocolPath = '/api/admin/peptide-protocols/1';
-    const blankProtocol = { es: '', en: '', revision: 0 };
+    const blankProtocol = { es: '', en: '', revision: 0, sections: EMPTY_PEPTIDE_PROTOCOL_SECTIONS };
     assert.equal((await anon.json(protocolPath)).status, 401);
     assert.deepEqual((await userBClient.json(protocolPath)).data, blankProtocol);
     assert.equal((await userAClient.json('/api/admin/peptide-protocols/9999', {
@@ -1448,17 +1450,40 @@ async function run(): Promise<void> {
     const protocolContent = { es: 'Texto de prueba\nSegunda línea', en: 'Sample text', revision: 0 };
     const protocolSave = await userAClient.json(adminProtocolPath, { method: 'PUT', body: protocolContent });
     assert.equal(protocolSave.status, 200);
-    assert.deepEqual(protocolSave.data, { ...protocolContent, revision: 1 });
+    assert.deepEqual(protocolSave.data, { ...blankProtocol, ...protocolContent, revision: 1 });
     assert.deepEqual((await userBClient.json(protocolPath)).data, protocolSave.data);
     assert.deepEqual((await userBClient.json('/api/peptide-protocols/2')).data, blankProtocol);
     assert.equal((await userAClient.json(adminProtocolPath, {
       method: 'PUT', body: { ...protocolContent, es: 'Texto desactualizado' }
     })).status, 409);
+    const sectionContent = {
+      dosing: { es: 'Texto A', en: '' },
+      phases: { es: '', en: 'Text B' },
+      reconstitution: { es: 'Texto C', en: 'Text C' }
+    };
+    const sectionsSave = await userAClient.json(adminProtocolPath, {
+      method: 'PUT', body: { ...protocolContent, sections: sectionContent, revision: 1 }
+    });
+    assert.equal(sectionsSave.status, 200);
+    assert.deepEqual((await userBClient.json(protocolPath)).data, {
+      ...protocolContent, revision: 2, sections: sectionContent
+    });
+    const invalidSections = await userAClient.json(adminProtocolPath, {
+      method: 'PUT', body: { ...protocolContent, sections: { dosing: sectionContent.dosing }, revision: 2 }
+    });
+    assert.equal(invalidSections.status, 400);
+    const legacySave = await userAClient.json(adminProtocolPath, {
+      method: 'PUT', body: { ...protocolContent, revision: 2 }
+    });
+    assert.equal(legacySave.status, 200);
+    assert.deepEqual((await userBClient.json(protocolPath)).data, {
+      ...protocolContent, revision: 3, sections: sectionContent
+    });
     const protocolClear = await userAClient.json(adminProtocolPath, {
-      method: 'PUT', body: { ...blankProtocol, revision: 1 }
+      method: 'PUT', body: { ...blankProtocol, revision: 3 }
     });
     assert.equal(protocolClear.status, 200);
-    assert.deepEqual((await userBClient.json(protocolPath)).data, { ...blankProtocol, revision: 2 });
+    assert.deepEqual((await userBClient.json(protocolPath)).data, { ...blankProtocol, revision: 4 });
 
     const adminUsersRes = await userAClient.json('/api/admin/users');
     assert.equal(adminUsersRes.status, 200);

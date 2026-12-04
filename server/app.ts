@@ -9,14 +9,16 @@ import express, {
 } from 'express';
 import type { Pool } from 'pg';
 import {
+  EMPTY_PEPTIDE_PROTOCOL_SECTIONS,
   MAX_PEPTIDE_PROTOCOL_LENGTH,
+  PEPTIDE_PROTOCOL_SECTIONS,
   isValidAdminReportType,
   validateCustomExerciseInput,
   validateCustomExercisePatch,
   validateCustomMealInput,
   validateCustomMealPatch
 } from '../catalog.js';
-import type { PeptideProtocol } from '../catalog.js';
+import type { PeptideProtocol, PeptideProtocolSections, ProtocolText } from '../catalog.js';
 import { normalizeLang } from '../i18n.js';
 import { PEPTIDE_LIBRARY } from '../peptides-data.js';
 import { isSavedProgress } from '../progress.js';
@@ -67,6 +69,19 @@ const DEFAULT_ENABLED_SOCIAL_PROVIDERS: EnabledSocialProviders = {
 
 const jsonBodyParser = express.json({ limit: '256kb' });
 const peptideIds = new Set(PEPTIDE_LIBRARY.map(entry => String(entry.id)));
+
+function isProtocolText(value: unknown): value is ProtocolText {
+  if (!value || typeof value !== 'object') return false;
+  const { es, en } = value as Partial<ProtocolText>;
+  return [es, en].every(text =>
+    typeof text === 'string' && text.length <= MAX_PEPTIDE_PROTOCOL_LENGTH && !text.includes('\0'));
+}
+
+function isProtocolSections(value: unknown): value is PeptideProtocolSections {
+  if (!value || typeof value !== 'object') return false;
+  const sections = value as Partial<PeptideProtocolSections>;
+  return PEPTIDE_PROTOCOL_SECTIONS.every(key => isProtocolText(sections[key]));
+}
 
 function parseJsonBody(req: Request, res: Response): Promise<boolean> {
   return new Promise(resolve => {
@@ -274,10 +289,10 @@ export function createApp({
       return;
     }
     const result = await pool.query<PeptideProtocol>(
-      'SELECT text_es AS es, text_en AS en, revision FROM peptide_protocols WHERE peptide_id = $1',
+      'SELECT text_es AS es, text_en AS en, revision, sections FROM peptide_protocols WHERE peptide_id = $1',
       [req.params.id]
     );
-    res.json(result.rows[0] ?? { es: '', en: '', revision: 0 });
+    res.json(result.rows[0] ?? { es: '', en: '', revision: 0, sections: EMPTY_PEPTIDE_PROTOCOL_SECTIONS });
   });
 
   app.put('/api/admin/peptide-protocols/:id', async (req, res) => {
@@ -289,25 +304,28 @@ export function createApp({
       return;
     }
 
-    const { es, en, revision } = (req.body ?? {}) as Partial<PeptideProtocol>;
-    const validText = (value: unknown): value is string =>
-      typeof value === 'string' && value.length <= MAX_PEPTIDE_PROTOCOL_LENGTH && !value.includes('\0');
-    if (!validText(es) || !validText(en) || typeof revision !== 'number' ||
+    const input = (req.body ?? {}) as Partial<PeptideProtocol>;
+    const { revision, sections } = input;
+    if (!isProtocolText(input) || (sections !== undefined && !isProtocolSections(sections)) || typeof revision !== 'number' ||
       !Number.isInteger(revision) || revision < 0 || revision >= 2_147_483_647) {
       res.status(400).json({ error: 'Invalid protocol text or revision' });
       return;
     }
 
+    const cleanSections = sections && Object.fromEntries(PEPTIDE_PROTOCOL_SECTIONS.map(key => [
+      key, { es: sections[key].es.trim(), en: sections[key].en.trim() }
+    ]));
     const result = await pool.query<PeptideProtocol>(
-      `INSERT INTO peptide_protocols (peptide_id, text_es, text_en, revision)
-       SELECT $1::integer, $2, $3, 1
+      `INSERT INTO peptide_protocols (peptide_id, text_es, text_en, revision, sections)
+       SELECT $1::integer, $2, $3, 1, COALESCE($5::jsonb, $6::jsonb)
        WHERE $4::integer = 0 OR EXISTS (SELECT 1 FROM peptide_protocols WHERE peptide_id = $1)
        ON CONFLICT (peptide_id) DO UPDATE
        SET text_es = EXCLUDED.text_es, text_en = EXCLUDED.text_en,
+           sections = COALESCE($5::jsonb, peptide_protocols.sections),
            revision = peptide_protocols.revision + 1, updated_at = NOW()
        WHERE peptide_protocols.revision = $4
-       RETURNING text_es AS es, text_en AS en, revision`,
-      [req.params.id, es.trim(), en.trim(), revision]
+       RETURNING text_es AS es, text_en AS en, revision, sections`,
+      [req.params.id, input.es.trim(), input.en.trim(), revision, cleanSections ?? null, EMPTY_PEPTIDE_PROTOCOL_SECTIONS]
     );
     if (!result.rows[0]) {
       res.status(409).json({ error: 'Protocol has changed' });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { PeptideProtocol } from './catalog';
+import { PEPTIDE_PROTOCOL_LABELS, PEPTIDE_PROTOCOL_SECTIONS, type PeptideProtocol } from './catalog';
 import {
   BookOpen,
   ExternalLink,
@@ -552,19 +552,40 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
               <summary className="cursor-pointer text-sm font-bold text-slate-100">
                 {lang === 'en' ? 'Protocols' : 'Protocolos'}
               </summary>
-              {protocolText ? (
-                <p lang={protocolLanguage} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
-                  {protocolText}
-                </p>
+              {activeProtocol ? (
+                <div className="grid gap-3">
+                  {PEPTIDE_PROTOCOL_SECTIONS.map(key => {
+                    const section = activeProtocol.sections[key];
+                    const language = section[lang] ? lang : lang === 'es' ? 'en' : 'es';
+                    return (
+                      <section key={key} className="space-y-1 rounded-xl border border-slate-800 p-3">
+                        <h4 className="text-xs font-bold text-slate-200">{PEPTIDE_PROTOCOL_LABELS[key][lang]}</h4>
+                        {section[language] ? (
+                          <p lang={language} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+                            {section[language]}
+                          </p>
+                        ) : (
+                          <p className="text-sm text-slate-400">{lang === 'es' ? 'Sin contenido publicado' : 'No published content'}</p>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
               ) : (
                 <p role="status" className="text-sm text-slate-400">
-                  {activeProtocol === undefined
-                    ? (lang === 'en' ? 'Loading protocol…' : 'Cargando protocolo…')
-                    : activeProtocol === null
-                      ? (lang === 'en' ? 'The protocol could not be loaded.' : 'No se pudo cargar el protocolo.')
-                      : (lang === 'en' ? 'No protocol published.' : 'Sin protocolo publicado.')}
+                  {activeProtocol === null
+                    ? (lang === 'en' ? 'The protocol could not be loaded.' : 'No se pudo cargar el protocolo.')
+                    : (lang === 'en' ? 'Loading protocol…' : 'Cargando protocolo…')}
                 </p>
               )}
+              {protocolText ? (
+                <section className="space-y-1 rounded-xl border border-slate-800 p-3">
+                  <h4 className="text-xs font-bold text-slate-200">{lang === 'es' ? 'Protocolo anterior' : 'Previous protocol'}</h4>
+                  <p lang={protocolLanguage} className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-200">
+                    {protocolText}
+                  </p>
+                </section>
+              ) : null}
               {reviewedResearch?.productLabel && (
                 <p className="text-xs leading-relaxed text-slate-400">
                   {lang === 'en' ? 'U.S. prescribing information for the named product: ' : 'Prospecto estadounidense del producto identificado: '}

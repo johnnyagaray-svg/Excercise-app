@@ -2,11 +2,30 @@ import type { ExerciseCategory, MealId, MealTag, RewardLevelKey } from './plan-d
 import type { BiologicalSex, Measurements, ProteinGoal } from './progress.js';
 
 export const MAX_PEPTIDE_PROTOCOL_LENGTH = 12_000;
+export const PEPTIDE_PROTOCOL_SECTIONS = ['dosing', 'phases', 'reconstitution'] as const;
 
-export type PeptideProtocol = {
+export const PEPTIDE_PROTOCOL_LABELS = {
+  dosing: { es: 'Dosis por indicación', en: 'Dosing by indication' },
+  phases: { es: 'Fases del protocolo', en: 'Protocol phases' },
+  reconstitution: { es: 'Reconstitución', en: 'Reconstitution' }
+} as const;
+
+export type ProtocolText = {
   es: string;
   en: string;
+};
+
+export type PeptideProtocolSections = Record<(typeof PEPTIDE_PROTOCOL_SECTIONS)[number], ProtocolText>;
+
+export type PeptideProtocol = ProtocolText & {
   revision: number;
+  sections: PeptideProtocolSections;
+};
+
+export const EMPTY_PEPTIDE_PROTOCOL_SECTIONS: PeptideProtocolSections = {
+  dosing: { es: '', en: '' },
+  phases: { es: '', en: '' },
+  reconstitution: { es: '', en: '' }
 };
 
 export const CUSTOM_MEAL_SELECTION_PREFIX = 'custom:';
