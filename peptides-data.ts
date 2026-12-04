@@ -35,6 +35,16 @@ export type PeptideResearchMeta = {
   unresolvedSourceLinks: number;
 };
 
+type PeptideResearchProfile = {
+  aliases: readonly string[];
+  evidence: Record<'en' | 'es', {
+    classification: string;
+    mechanism: string;
+    findings: string;
+    limitations: string;
+  }>;
+};
+
 export type PeptideEntry = {
   id: number;
   name: string;
@@ -46,7 +56,28 @@ export type PeptideEntry = {
   descriptionEn: string;
   protocol: PeptideProtocolMeta;
   research: PeptideResearchMeta;
+  researchProfile?: PeptideResearchProfile;
   imageAltText: string;
+};
+
+const NNMT_INHIBITOR_STUDY = 'https://pubmed.ncbi.nlm.nih.gov/29155147/';
+
+const FIVE_AMINO_1MQ_PROFILE: PeptideResearchProfile = {
+  aliases: ['5A1MQ', '5-amino-1-methylquinolinium'],
+  evidence: {
+    es: {
+      classification: 'Inhibidor de la NNMT de molécula pequeña',
+      mechanism: 'La enzima nicotinamida N-metiltransferasa (NNMT) utiliza S-adenosilmetionina (SAM) para metilar la nicotinamida. El 5-Amino-1MQ inhibe esta enzima.',
+      findings: 'En células grasas cultivadas, los investigadores observaron un aumento de NAD+ y una reducción de la acumulación de lípidos. En ratones con obesidad inducida por la dieta, observaron reducciones del peso corporal y de la masa de tejido adiposo blanco.',
+      limitations: 'El estudio se realizó en células y ratones. Estos resultados no establecen la eficacia, la seguridad ni la vida media en personas.',
+    },
+    en: {
+      classification: 'Small-molecule NNMT inhibitor',
+      mechanism: 'Nicotinamide N-methyltransferase (NNMT) uses S-adenosylmethionine (SAM) to methylate nicotinamide. 5-Amino-1MQ inhibits this enzyme.',
+      findings: 'In cultured fat cells, researchers observed increased NAD+ and reduced lipid accumulation. In mice with diet-induced obesity, they observed reductions in body weight and white adipose tissue mass.',
+      limitations: 'The study used cells and mice. These findings do not establish efficacy, safety, or half-life in humans.',
+    },
+  },
 };
 
 export const PEPTIDE_CATALOG_META = {
@@ -87,7 +118,7 @@ const KHAVINSON_LINKS = [
 ] as const;
 
 const RAW_PEPTIDES: readonly RawPeptideTuple[] = [
-  [1, '5-Amino-1MQ', 'Metabolismo', ['10mg Vial', '50mg Vial'], false, 'Inhibidor de molécula pequeña de la enzima NNMT, estudiado en modelos de metabolismo energético.', 'Subcutáneo', STD_SECTIONS, ['https://pubmed.ncbi.nlm.nih.gov/30247353/'], 2],
+  [1, '5-Amino-1MQ', 'Metabolismo', ['10mg Vial', '50mg Vial'], false, 'Inhibidor de molécula pequeña de la enzima NNMT, estudiado en modelos de metabolismo energético.', 'Subcutáneo', STD_SECTIONS, [NNMT_INHIBITOR_STUDY], 2],
   [2, 'Adamax', 'Nootrópicos', ['10mg Vial'], false, 'Heptapéptido sintético emparentado con Semax que se investiga en modelos de función neuronal.', 'Estándar gradual', STD_SECTIONS, [], 4],
   [3, 'AICAR', 'Performance', ['50mg Vial'], false, 'Compuesto relacionado con la adenosina empleado en estudios de activación de AMPK y metabolismo celular.', 'Estándar gradual', STD_SECTIONS, [], 4],
   [4, 'AOD-9604', 'Adelgazamiento', ['2mg Vial', '5mg Vial'], false, 'Fragmento modificado de la hormona del crecimiento humano, estudiado por su relación con el metabolismo de los lípidos.', 'Estándar gradual', STD_SECTIONS, ['https://pubmed.ncbi.nlm.nih.gov/11146367/'], 3],
@@ -197,6 +228,7 @@ export const PEPTIDE_LIBRARY: readonly PeptideEntry[] = RAW_PEPTIDES.map(
         sourceListedLinks,
         unresolvedSourceLinks
       },
+      researchProfile: id === 1 ? FIVE_AMINO_1MQ_PROFILE : undefined,
       imageAltText: name
     };
   }

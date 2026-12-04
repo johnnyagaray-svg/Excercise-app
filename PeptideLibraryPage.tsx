@@ -102,6 +102,7 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
       const localizedCat = t.categories[entry.sourceCategory].toLowerCase();
       return (
         entry.name.toLowerCase().includes(query) ||
+        entry.researchProfile?.aliases.some(alias => alias.toLowerCase().includes(query)) ||
         entry.sourceCategory.toLowerCase().includes(query) ||
         localizedCat.includes(query) ||
         entry.descriptionEs.toLowerCase().includes(query) ||
@@ -410,6 +411,38 @@ export default function PeptideLibraryPage({ lang }: PeptideLibraryPageProps) {
                 {lang === 'en' ? activeEntry.descriptionEn : activeEntry.descriptionEs}
               </p>
             </div>
+
+            {activeEntry.researchProfile && (
+              <section className="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-100">
+                    {lang === 'en' ? 'Research profile' : 'Ficha de investigación'}
+                  </h3>
+                  <span className="rounded-full border border-indigo-400/30 px-2.5 py-1 text-xs font-semibold text-indigo-200">
+                    {lang === 'en' ? 'Preclinical evidence' : 'Evidencia preclínica'}
+                  </span>
+                </div>
+                <dl className="grid gap-3 text-sm text-slate-200 sm:grid-cols-2">
+                  <div>
+                    <dt className="text-xs font-bold text-slate-400">{lang === 'en' ? 'Classification' : 'Clasificación'}</dt>
+                    <dd className="mt-1">{activeEntry.researchProfile.evidence[lang].classification}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-bold text-slate-400">{lang === 'en' ? 'Other names' : 'Otros nombres'}</dt>
+                    <dd className="mt-1 break-words">{activeEntry.researchProfile.aliases.join(' · ')}</dd>
+                  </div>
+                </dl>
+                <div className="space-y-1">
+                  <h4 className="text-xs font-bold text-indigo-200">{lang === 'en' ? 'Mechanism' : 'Mecanismo'}</h4>
+                  <p className="text-sm leading-relaxed text-slate-200">{activeEntry.researchProfile.evidence[lang].mechanism}</p>
+                </div>
+                <div className="space-y-1">
+                  <h4 className="text-xs font-bold text-indigo-200">{lang === 'en' ? 'Study findings' : 'Hallazgos del estudio'}</h4>
+                  <p className="text-sm leading-relaxed text-slate-200">{activeEntry.researchProfile.evidence[lang].findings}</p>
+                  <p className="text-xs leading-relaxed text-slate-400">{activeEntry.researchProfile.evidence[lang].limitations}</p>
+                </div>
+              </section>
+            )}
 
             {/* Presentations */}
             <div className="space-y-2">
