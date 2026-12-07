@@ -30,7 +30,7 @@ import AuthScreen from './AuthScreen';
 import AdminPanel from './AdminPanel';
 import DashboardPage from './DashboardPage';
 import type { DashboardTabTarget } from './DashboardPage';
-import PeptideToolsPage from './PeptideToolsPage';
+import PeptideToolsPage, { DashboardPeptideSchedule } from './PeptideToolsPage';
 import {
   Activity, Utensils, Dumbbell, Droplets, Moon, CheckCircle,
   HeartPulse, Flame, Pizza, Target, TrendingDown, Scale,
@@ -1259,6 +1259,7 @@ const MuscleHouseTracker = ({
             lastClaimCelebration={lastClaimCelebration}
             onClaimDailyReward={handleClaimDailyReward}
             onNavigateTab={handleDashboardNavigate}
+            peptideSchedule={<DashboardPeptideSchedule key={user.id} lang={lang} userId={user.id} />}
           />
         )}
 
@@ -3097,7 +3098,7 @@ const MuscleHouseTracker = ({
         {/* =========================================================
             TAB 5: PEPTIDE REFERENCE LIBRARY
            ========================================================= */}
-        {activeTab === 'peptides' && <PeptideToolsPage lang={lang} userId={user.id} />}
+        {activeTab === 'peptides' && <PeptideToolsPage key={user.id} lang={lang} userId={user.id} />}
 
         {/* =========================================================
             TAB 6: ADMIN CONSOLE & INTERNAL DATABASE REPORTS (ADMIN ONLY)

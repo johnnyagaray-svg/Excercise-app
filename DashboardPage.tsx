@@ -84,6 +84,7 @@ export type DashboardPageProps = {
   } | null;
   onClaimDailyReward: () => void;
   onNavigateTab: (tab: DashboardTabTarget) => void;
+  peptideSchedule?: ReactNode;
 };
 
 function formatDateTime(iso: string | null, lang: Lang): string {
@@ -188,7 +189,8 @@ export function DashboardPage({
   todayDate,
   lastClaimCelebration,
   onClaimDailyReward,
-  onNavigateTab
+  onNavigateTab,
+  peptideSchedule
 }: DashboardPageProps) {
   const t = DASHBOARD_TEXT[lang];
   const month = Math.ceil(selectedWeek / 4);
@@ -274,6 +276,8 @@ export function DashboardPage({
           </div>
         </div>
       </section>
+
+      {peptideSchedule}
 
       {/* WELCOME & INACTIVITY TRACKING CARDS */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">

@@ -84,6 +84,7 @@ import {
 import { createPool } from '../server/db.js';
 import { sanitizeCellText } from '../server/excel-export.js';
 import { runMigrations } from '../server/migrate.js';
+import { startPeptideReminderWorker } from '../server/peptide-schedules.js';
 import { findProjectRoot } from '../server/paths.js';
 
 type ResetCapture = {
@@ -279,7 +280,8 @@ async function run(): Promise<void> {
       '007_profile_sex.sql',
       '008_measurement_logs.sql',
       '009_peptide_protocols.sql',
-      '010_peptide_protocol_sections.sql'
+      '010_peptide_protocol_sections.sql',
+      '011_peptide_schedules.sql'
     ]);
     const secondMigrations = await runMigrations(pool);
     assert.deepEqual(secondMigrations, []);
@@ -462,6 +464,56 @@ async function run(): Promise<void> {
     assert.equal(signUpB.status, 200);
     const userBId = (signUpB.data as { user: { id: string } }).user.id;
     assert.notEqual(userAId, userBId);
+    const schedulePath = '/api/peptide-schedules';
+    const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    const plan = { id: crypto.randomUUID(), title: 'Private schedule', start: date, end: date, frequency: 'once', entries: [6] };
+    const remindersConfig = {
+      WHATSAPP_API_VERSION: 'v27.0', WHATSAPP_PHONE_NUMBER_ID: '1234567', WHATSAPP_ACCESS_TOKEN: 'local-test-token',
+      WHATSAPP_REMINDER_TEMPLATE: 'test_reminder', WHATSAPP_TEMPLATE_LANGUAGE: 'en_US'
+    };
+    const previousReminderConfig = Object.fromEntries(Object.keys(remindersConfig).map(key => [key, process.env[key]]));
+    const optedIn = { ...plan, whatsapp: { phone: '+12025550101', time: '10:30', zone: 'America/Guayaquil', consent: true } };
+    const actualFetch = globalThis.fetch;
+    try {
+      Object.assign(process.env, remindersConfig);
+      assert.equal((await new CookieClient(resolvedBaseURL).json(schedulePath)).status, 401);
+      assert.equal((await userAClient.json(schedulePath, { method: 'POST', body: { legacy: [optedIn] } })).status, 204);
+      assert.deepEqual((await userAClient.json(schedulePath)).data, { plans: [plan], whatsappAvailable: true,
+        googleClientId: process.env.GOOGLE_CALENDAR_CLIENT_ID?.trim() || null });
+      assert.deepEqual((await userBClient.json(schedulePath)).data, { plans: [], whatsappAvailable: true,
+        googleClientId: process.env.GOOGLE_CALENDAR_CLIENT_ID?.trim() || null });
+      assert.equal((await userBClient.json(schedulePath, { method: 'DELETE', body: { id: plan.id } })).status, 204);
+      assert.equal((await userAClient.json(schedulePath, { method: 'PUT', body: optedIn })).status, 200);
+      const queued = await pool.query<{ due: string }>(
+        "SELECT to_char(due_at AT TIME ZONE 'UTC', 'HH24:MI') AS due FROM peptide_reminders WHERE user_id=$1 AND plan_id=$2",
+        [userAId,plan.id]
+      );
+      assert.deepEqual(queued.rows, [{ due: '15:30' }]);
+      assert.equal((await userAClient.json(schedulePath, { method: 'PUT', body: plan })).status, 200);
+      assert.equal((await pool.query('SELECT 1 FROM peptide_reminders WHERE plan_id=$1', [plan.id])).rowCount, 0);
+      assert.equal((await userAClient.json(schedulePath, { method: 'PUT', body: optedIn })).status, 200);
+      await pool.query("UPDATE peptide_reminders SET due_at=NOW() WHERE plan_id=$1", [plan.id]);
+      const messages: unknown[] = [];
+      globalThis.fetch = async (input, init) => {
+        if (!String(input).startsWith('https://graph.facebook.com/')) return actualFetch(input, init);
+        messages.push(JSON.parse(String(init?.body)));
+        return new Response('{}');
+      };
+      const workers = [startPeptideReminderWorker(pool), startPeptideReminderWorker(pool)];
+      await Promise.all(workers.map(stop => stop()));
+      assert.deepEqual(messages, [{ messaging_product: 'whatsapp', to: '12025550101', type: 'template',
+        template: { name: 'test_reminder', language: { code: 'en_US' } } }]);
+      assert.equal((await userAClient.json(schedulePath, { method: 'DELETE', body: { id: plan.id } })).status, 204);
+      assert.equal((await pool.query('SELECT 1 FROM peptide_reminders WHERE plan_id=$1', [plan.id])).rowCount, 0);
+    } finally {
+      globalThis.fetch = actualFetch;
+      for (const [key, value] of Object.entries(previousReminderConfig)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+    console.log('[verify-api] Peptide schedules, account isolation, opt-out, timezone and single WhatsApp dispatch passed.');
+
 
     const initialA = await userAClient.json('/api/progress');
     assert.equal(initialA.status, 200);

@@ -49,6 +49,7 @@ import {
 } from './catalog-store.js';
 import { checkDatabaseHealth } from './db.js';
 import { buildProgressWorkbookBuffer } from './excel-export.js';
+import { registerPeptideSchedules } from './peptide-schedules.js';
 import { getUserProgress, saveUserProgress } from './progress-store.js';
 
 export type CreateAppOptions = {
@@ -188,6 +189,11 @@ export function createApp({
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
+  });
+
+  registerPeptideSchedules(app, {
+    pool, parseMutation: parseJsonMutation,
+    requireUser: async (req, res) => (await requireSession(req, res))?.user.id
   });
 
   app.get('/api/health', async (_req, res) => {

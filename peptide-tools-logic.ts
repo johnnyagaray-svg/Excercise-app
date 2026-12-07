@@ -7,6 +7,7 @@ export type SchedulePlan = {
   end: string;
   frequency: Frequency;
   entries: number[];
+  whatsapp?: { phone: string; time: string; zone: string; consent: true };
 };
 
 export type ScheduleEvent = { date: string; title: string; uid: string };

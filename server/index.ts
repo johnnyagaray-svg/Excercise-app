@@ -13,6 +13,7 @@ import {
   createVerificationEmailSender
 } from './email.js';
 import { loadEnv } from './env.js';
+import { startPeptideReminderWorker } from './peptide-schedules.js';
 import { findProjectRoot } from './paths.js';
 
 const LOCAL_DEV_SECRET = 'muscle-house-pro-local-dev-secret-do-not-use-in-prod';
@@ -120,6 +121,7 @@ const enabledSocialList = Object.entries(enabledSocialProviders)
   .filter(([, isEnabled]) => isEnabled)
   .map(([provider]) => provider);
 
+const stopReminderWorker = startPeptideReminderWorker(pool);
 const server = app.listen(port, host, () => {
   console.log(
     `[server] Listening on http://${host}:${port} (baseURL=${baseURL}, social=${
@@ -144,6 +146,7 @@ async function shutdown(signal: string): Promise<void> {
   await new Promise<void>(resolve => {
     server.close(() => resolve());
   });
+  await stopReminderWorker();
   await pool.end();
 }
 

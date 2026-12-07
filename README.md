@@ -157,3 +157,11 @@ If you have workout data saved from an earlier local-only version in `progress.j
    ```
 
 The importer refuses to overwrite if the target account already has saved progress.
+
+## Peptide schedules
+
+The Dashboard and Peptide Library share the same account schedules. Browser-only schedules import when the client next opens either page. Imports leave WhatsApp off.
+
+- **Google Calendar:** Enable the Calendar API, set `GOOGLE_CALENDAR_CLIENT_ID` to a Google web OAuth client ID, and add the deployed app origin under Authorized JavaScript origins. Configure the consent screen for the clients who will use it. Clients choose their Google account when they sync a saved schedule. The app writes a private all-day event or recurring series with a generic title. Sync again after an edit. To remove the calendar event, use its removal action before deleting the app schedule. The existing ICS download can be imported into other calendars.
+- **WhatsApp:** In WhatsApp Business, use an approved utility template with no variables, for example “You have a scheduled reminder in Muscle House today. Open the app to review it.” Set `WHATSAPP_API_VERSION`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_REMINDER_TEMPLATE`, and `WHATSAPP_TEMPLATE_LANGUAGE` on the server. The template name and locale must match the approved template. Clients opt in for each schedule, specify their own number and choose a reminder time in the displayed time zone. Disabling WhatsApp or deleting the schedule cancels pending messages. An accepted request indicates provider acceptance, since delivery is ascertained by WhatsApp.
+- The reminder service requires an always-on Node process and the PostgreSQL migration. The Render free web service can sleep when idle. It is unsuitable for timely reminders when clients are offline. Set the provider credentials only in the intended deployment environment.

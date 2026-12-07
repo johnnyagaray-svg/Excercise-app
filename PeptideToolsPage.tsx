@@ -5,6 +5,7 @@ import { PEPTIDE_CATEGORIES, PEPTIDE_LIBRARY } from './peptides-data';
 import { BODY_AREAS, GUIDES, GUIDE_GROUPS, REFERENCE_STACKS } from './peptide-tools-content';
 import { calendarFile, convertSolution, isCalendarDate, scheduleEvents } from './peptide-tools-logic';
 import type { ConversionInput, Frequency, SchedulePlan } from './peptide-tools-logic';
+import { preloadGoogleCalendar, updateGoogleCalendar, usePeptideSchedules } from './peptide-schedule-client';
 import PeptideLibraryPage from './PeptideLibraryPage';
 
 const TOOLS = [
@@ -65,8 +66,22 @@ function PeptidePicker({ selected, change, tr }: Locale & { selected: number[]; 
   </div>;
 }
 
-function Schedule({ plans, save, ...locale }: Locale & { plans: SchedulePlan[]; save: (items: SchedulePlan[]) => boolean }) {
+type ScheduleState = ReturnType<typeof usePeptideSchedules>;
+
+function Schedule({ schedule, userId, ...locale }: Locale & { schedule: ScheduleState; userId: string }) {
   const { tr } = locale;
+  const { plans, save, remove, googleClientId, whatsappAvailable } = schedule;
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  const [calendarReady, setCalendarReady] = useState(false);
+  const [calendarError, setCalendarError] = useState(false);
+  useEffect(() => {
+    if (!googleClientId) return;
+    let active = true;
+    void preloadGoogleCalendar().then(() => { if (active) setCalendarReady(true); },
+      () => { if (active) setCalendarError(true); });
+    return () => { active = false; };
+  }, [googleClientId]);
   const [step, setStep] = useState(0);
   const [planId, setPlanId] = useState<string>(() => crypto.randomUUID());
   const [title, setTitle] = useState('');
@@ -74,8 +89,16 @@ function Schedule({ plans, save, ...locale }: Locale & { plans: SchedulePlan[]; 
   const [end, setEnd] = useState(localDate);
   const [frequency, setFrequency] = useState<Frequency>('once');
   const [entries, setEntries] = useState<number[]>([]);
+  const [whatsappOn, setWhatsappOn] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [time, setTime] = useState('09:00');
+  const [consent, setConsent] = useState(false);
+  const [zone, setZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const phoneValid = /^\+[1-9]\d{7,14}$/.test(phone.trim());
+  const canSave = !whatsappOn || (whatsappAvailable && phoneValid && Boolean(time) && consent);
   const steps = [tr('Selección', 'Selection'), tr('Configuración', 'Settings'), tr('Vista previa', 'Preview'), tr('Exportar', 'Export')];
-  const draft = { id: planId, title: title.trim(), start, end: frequency === 'once' ? start : end, frequency, entries };
+  const draft: SchedulePlan = { id: planId, title: title.trim(), start, end: frequency === 'once' ? start : end, frequency, entries };
+  if (whatsappOn && canSave) draft.whatsapp = { phone: phone.trim(), time, zone, consent: true };
   const events = scheduleEvents(draft);
 
   function edit(plan: SchedulePlan) {
@@ -85,11 +108,41 @@ function Schedule({ plans, save, ...locale }: Locale & { plans: SchedulePlan[]; 
     setEnd(plan.end);
     setFrequency(plan.frequency);
     setEntries(plan.entries);
+    setWhatsappOn(Boolean(plan.whatsapp));
+    setTime(plan.whatsapp?.time ?? '09:00');
+    setZone(plan.whatsapp?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+    setConsent(Boolean(plan.whatsapp?.consent));
+    setPhone(plan.whatsapp?.phone ?? '');
+    setNotice(undefined);
     setStep(0);
   }
 
+  async function perform(action: () => Promise<void>, success: string, failure: string) {
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      await action();
+      setNotice({ text: success });
+    } catch {
+      setNotice({ text: failure, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function storePlan() {
-    save([...plans.filter(plan => plan.id !== draft.id), draft]);
+    if (draft.title && events.length && canSave) void perform(() => save(draft),
+      tr('Cronograma guardado.', 'Schedule saved.'),
+      tr('No se pudo guardar el cronograma.', 'Could not save the schedule.'));
+  }
+
+  function syncCalendar(plan: SchedulePlan, deleting: boolean) {
+    if (!googleClientId) return;
+    void perform(() => updateGoogleCalendar(googleClientId, userId, plan, deleting,
+      tr('Recordatorio de Muscle House', 'Muscle House reminder')),
+      deleting ? tr('Evento retirado del calendario seleccionado.', 'Event removed from the selected calendar.')
+        : tr('Cronograma sincronizado con Google Calendar.', 'Schedule synced to Google Calendar.'),
+      tr('Google Calendar no completó la solicitud. Inténtalo de nuevo.', 'Google Calendar did not complete the request. Try again.'));
   }
 
   function newPlan() {
@@ -122,6 +175,28 @@ function Schedule({ plans, save, ...locale }: Locale & { plans: SchedulePlan[]; 
           <option value="once">{tr('Una vez', 'Once')}</option><option value="daily">{tr('Diaria', 'Daily')}</option><option value="weekly">{tr('Semanal', 'Weekly')}</option>
         </select></label>
         {frequency !== 'once' && <label className="space-y-1"><span>{tr('Fecha final', 'End date')}</span><input className={field} type="date" min={start} value={end} onChange={e => setEnd(e.target.value)} /></label>}
+        <div className="space-y-3 rounded-xl border border-slate-800 p-3 sm:col-span-2">
+          <label className="flex items-center gap-2 font-semibold">
+            <input type="checkbox" checked={whatsappOn} disabled={!whatsappAvailable && !whatsappOn}
+              onChange={e => { setWhatsappOn(e.target.checked); if (!e.target.checked) setConsent(false); }} />
+            {tr('Recordatorios automáticos por WhatsApp', 'Automatic WhatsApp reminders')}
+          </label>
+          {!whatsappAvailable && <p className={subtle}>{tr('WhatsApp no está configurado en este momento.', 'WhatsApp is currently unavailable.')}</p>}
+          {whatsappOn && <>
+            <label className="block space-y-1"><span>{tr('Tu número de WhatsApp con código de país', 'Your WhatsApp number with country code')}</span>
+              <input className={field} type="tel" placeholder="+593" maxLength={16} value={phone}
+                onChange={e => { setPhone(e.target.value); setConsent(false); }} />
+            </label>
+            <label className="block space-y-1"><span>{tr('Hora del recordatorio', 'Reminder time')} ({zone})</span>
+              <input className={field} type="time" value={time} onChange={e => setTime(e.target.value)} />
+            </label>
+            <label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)} />
+              {tr('Este número es mío. Acepto recibir un recordatorio de Muscle House por WhatsApp en cada fecha futura de este cronograma.',
+                'This is my number. I agree to receive a Muscle House WhatsApp reminder for each future date in this schedule.')}
+            </label>
+            <p className={subtle}>{tr('El mensaje es genérico. Puedes desactivar los recordatorios al editar el cronograma.', 'The message is generic. You can turn reminders off by editing the schedule.')}</p>
+          </>}
+        </div>
         {!events.length && <p role="alert" className="text-sm text-amber-300">{tr('Elige un rango válido de hasta 366 días.', 'Choose a valid range of up to 366 days.')}</p>}
       </div>}
       {step === 2 && <div className="space-y-2">
@@ -129,25 +204,49 @@ function Schedule({ plans, save, ...locale }: Locale & { plans: SchedulePlan[]; 
         <ul className="max-h-56 space-y-1 overflow-auto">{events.map(event => <li className="rounded-lg bg-slate-950 px-3 py-2 text-sm" key={event.uid}><time dateTime={event.date}>{event.date}</time></li>)}</ul>
       </div>}
       {step === 3 && <div className="flex flex-wrap gap-2">
-        <button type="button" className={primary} onClick={storePlan}>{tr('Guardar cronograma', 'Save schedule')}</button>
+        <button type="button" className={primary} disabled={busy || schedule.loading || !canSave || !draft.title || !events.length} onClick={storePlan}>{tr('Guardar cronograma', 'Save schedule')}</button>
         <button type="button" className={button} onClick={() => download(draft)}>{tr('Descargar calendario (.ics)', 'Download calendar (.ics)')}</button>
       </div>}
       <div className="flex flex-wrap justify-between gap-2 border-t border-slate-800 pt-3">
         <button type="button" className={button} onClick={() => setStep(step - 1)} disabled={step === 0}>{tr('Atrás', 'Back')}</button>
-        {step < 3 && <button type="button" className={primary} disabled={step > 0 && (!draft.title || !events.length)} onClick={() => setStep(step + 1)}>{tr('Continuar', 'Continue')}</button>}
+        {step < 3 && <button type="button" className={primary} disabled={busy || (step > 0 && (!draft.title || !events.length || !canSave))} onClick={() => setStep(step + 1)}>{tr('Continuar', 'Continue')}</button>}
       </div>
     </section>
     <section className={card + ' space-y-3'}>
       <h2 className={heading}>{tr('Mis cronogramas', 'My schedules')}</h2>
-      {plans.length === 0 && <p className={subtle}>{tr('Todavía no tienes cronogramas guardados.', 'You have no saved schedules yet.')}</p>}
+      {notice && <p role={notice.error ? 'alert' : 'status'} className={notice.error ? 'text-sm text-amber-300' : 'text-sm text-emerald-300'}>{notice.text}</p>}
+      {calendarError && <p role="alert" className={subtle}>{tr('No se pudo cargar Google Calendar.', 'Google Calendar could not load.')}</p>}
+      {schedule.error && <button type="button" className={button} onClick={schedule.reload}>{tr('Volver a cargar cronogramas', 'Reload schedules')}</button>}
+      {schedule.loading && <p role="status" className={subtle}>{tr('Cargando cronogramas…', 'Loading schedules…')}</p>}
+      {!schedule.error && !schedule.loading && plans.length === 0 && <p className={subtle}>{tr('Todavía no tienes cronogramas guardados.', 'You have no saved schedules yet.')}</p>}
+      {googleClientId && <p className={subtle}>{tr('Después de editar, vuelve a sincronizar. El evento del calendario muestra un título genérico.',
+        'Sync again after editing. Calendar events use a generic title.')}</p>}
       {plans.map(plan => <div key={plan.id} className="space-y-2 rounded-xl border border-slate-800 p-3">
         <div className="font-bold">{plan.title}</div>
         <div className={subtle}>{plan.start}{plan.end !== plan.start ? ` – ${plan.end}` : ''}</div>
+        {plan.whatsapp && <div className={subtle}>WhatsApp · {plan.whatsapp.time} ({plan.whatsapp.zone})</div>}
         {plan.entries.length > 0 && <div className={subtle}>{names(plan.entries)}</div>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={button} onClick={() => edit(plan)}>{tr('Editar', 'Edit')}</button>
+          <button type="button" className={button} disabled={busy} onClick={() => edit(plan)}>{tr('Editar', 'Edit')}</button>
           <button type="button" className={button} onClick={() => download(plan)}>.ics</button>
-          <button type="button" className={button} aria-label={tr('Eliminar ', 'Delete ') + plan.title} onClick={() => save(plans.filter(item => item.id !== plan.id))}><Trash2 size={16} /></button>
+          {googleClientId && <>
+            <button type="button" className={button} disabled={busy || !calendarReady} onClick={() => syncCalendar(plan, false)}>
+              {tr('Sincronizar con Google Calendar', 'Sync to Google Calendar')}
+            </button>
+            <button type="button" className={button} disabled={busy || !calendarReady} onClick={() => syncCalendar(plan, true)}>
+              {tr('Retirar de Google Calendar', 'Remove from Google Calendar')}
+            </button>
+          </>}
+          <button type="button" className={button} disabled={busy} aria-label={tr('Eliminar ', 'Delete ') + plan.title}
+            onClick={() => {
+              const warning = googleClientId
+                ? tr('¿Eliminar el cronograma de Muscle House? Retira primero cualquier evento sincronizado con Google Calendar.',
+                    'Delete this Muscle House schedule? Remove any synced Google Calendar event first.')
+                : tr('¿Eliminar este cronograma?', 'Delete this schedule?');
+              if (window.confirm(warning)) void perform(() => remove(plan.id),
+                tr('Cronograma eliminado.', 'Schedule deleted.'),
+                tr('No se pudo eliminar el cronograma.', 'Could not delete the schedule.'));
+            }}><Trash2 size={16} /></button>
         </div>
       </div>)}
     </section>
@@ -469,17 +568,36 @@ function Learn({ tr }: Locale) {
   </section>;
 }
 
+export function DashboardPeptideSchedule({ lang, userId }: { lang: Lang; userId: string }) {
+  const schedule = usePeptideSchedules(userId);
+  const tr: Locale['tr'] = (es, en) => lang === 'es' ? es : en;
+  const upcoming = schedule.plans.flatMap(scheduleEvents).filter(event => event.date >= localDate())
+    .sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+  return <section className={card + ' space-y-3 text-slate-200'}>
+    <h2 className={heading}>{tr('Cronograma de péptidos', 'Peptide schedule')}</h2>
+    {schedule.loading ? <p className={subtle} role="status">{tr('Cargando cronogramas…', 'Loading schedules…')}</p>
+      : schedule.error ? <button type="button" className={button} onClick={schedule.reload}>{tr('Volver a cargar cronogramas', 'Reload schedules')}</button>
+      : upcoming.length ? <ul className="space-y-1">{upcoming.map(event => <li key={event.uid} className="flex justify-between gap-3 rounded-lg bg-slate-950 px-3 py-2 text-sm">
+        <span className="min-w-0 break-words">{event.title}</span><time className={subtle} dateTime={event.date}>{event.date}</time>
+      </li>)}</ul> : <p className={subtle}>{tr('Aún no tienes fechas próximas.', 'You have no upcoming dates yet.')}</p>}
+    <details className="space-y-3">
+      <summary className="cursor-pointer font-semibold text-blue-300">{tr('Gestionar cronograma', 'Manage schedule')}</summary>
+      <Schedule lang={lang} tr={tr} schedule={schedule} userId={userId} />
+    </details>
+  </section>;
+}
+
 export default function PeptideToolsPage({ lang, userId }: { lang: Lang; userId: string }) {
   const [section, setSection] = useState<Section>('panel');
   const [notice, setNotice] = useState<'saved' | 'error' | null>(null);
   const key = (name: string) => `muscle-house:peptide-tools:v1:${encodeURIComponent(userId)}:${name}`;
-  const [plans, setPlans] = useState(() => readList<SchedulePlan>(key('plans')));
+  const schedule = usePeptideSchedules(userId);
+  const { plans } = schedule;
   const [logs, setLogs] = useState(() => readList<Application>(key('areas')));
   const [stacks, setStacks] = useState(() => readList<SavedStack>(key('stacks')));
   const [favorites, setFavorites] = useState(() => readList<Favorite>(key('conversions')));
 
   useEffect(() => {
-    setPlans(readList<SchedulePlan>(key('plans')));
     setLogs(readList<Application>(key('areas')));
     setStacks(readList<SavedStack>(key('stacks')));
     setFavorites(readList<Favorite>(key('conversions')));
@@ -533,7 +651,7 @@ export default function PeptideToolsPage({ lang, userId }: { lang: Lang; userId:
       </div>
     </>}
     {section === 'library' && <PeptideLibraryPage lang={lang} />}
-    {section === 'schedule' && <Schedule {...locale} plans={plans} save={items => saveList('plans', items, setPlans)} />}
+    {section === 'schedule' && <Schedule {...locale} schedule={schedule} userId={userId} />}
     {section === 'map' && <ApplicationMap {...locale} logs={logs} save={items => saveList('areas', items, setLogs)} />}
     {section === 'stacks' && <Stacks {...locale} stacks={stacks} save={items => saveList('stacks', items, setStacks)} />}
     {section === 'calculator' && <SolutionCalculator {...locale} favorites={favorites} save={items => saveList('conversions', items, setFavorites)} />}
